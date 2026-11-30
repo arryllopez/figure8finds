@@ -81,13 +81,13 @@ const plans = [
 
 <section class="pricing-section">
   {showHeader && (
-    <div class="site-container pt-16 md:pt-20" data-aos="fade-up-xs" data-aos-once="true">
+    <div class="site-container pt-16 md:pt-20">
       <SectionHeader title={title} description={description} />
     </div>
   )}
 
   <!-- Billing Toggle -->
-  <div class="site-container mb-12" data-aos="fade-up-xs" data-aos-once="true" data-aos-delay="300" >
+  <div class="site-container mb-12" >
     <PricingToggle />
   </div>
 
@@ -101,9 +101,6 @@ const plans = [
               ? 'border-primary shadow-lg scale-[1.02] bg-bg-secondary dark:bg-bg-secondary-dark'
               : 'border-primary/10 dark:border-neutral-700 bg-bg-secondary dark:bg-bg-secondary-dark'
           }`}
-          data-aos="fade-up-sm"
-          data-aos-delay={i * 100}
-          data-aos-once="true"
         >
           {plan.popular && (
             <div class="popular-badge absolute -top-3.5 left-1/2 -translate-x-1/2 z-10">

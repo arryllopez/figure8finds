@@ -1,0 +1,74 @@
+---
+import { TrendingDown, CheckCircle2 } from "@lucide/astro";
+
+const listings = [
+  { retailer: "Great Canadian Outdoors", note: "Online · Ships across Canada", price: 24.99, shipping: "Free over $50", lowest: true },
+  { retailer: "Northern Tackle Co.", note: "Independent shop · Winnipeg, MB", price: 27.49, shipping: "In-store pickup", lowest: false },
+  { retailer: "Lake & Lure Supply", note: "Online retailer", price: 29.99, shipping: "$7.95 shipping", lowest: false },
+];
+
+const lowest = Math.min(...listings.map((l) => l.price));
+const highest = Math.max(...listings.map((l) => l.price));
+const savings = (highest - lowest).toFixed(2);
+---
+
+<section class="bg-white py-20 md:py-24 dark:bg-bg-secondary-dark">
+  <div class="site-container">
+    <div class="mx-auto max-w-3xl text-center">
+      <p class="text-xs font-semibold tracking-[0.16em] text-[#2F7656] dark:text-[#95B89F]">PRICE COMPARISON</p>
+      <h2 class="mt-3 font-brand text-4xl leading-tight !text-[#252A27] sm:text-5xl dark:!text-neutral-100">See how much you could save.</h2>
+      <p class="mt-4 text-base leading-relaxed text-[#5F675F] sm:text-lg dark:text-neutral-300">Compare the same fishing gear across multiple Canadian retailers.</p>
+    </div>
+
+    <div class="mx-auto mt-12 max-w-5xl overflow-hidden rounded-3xl border border-[#E6E2D9] bg-[#FAF8F2] shadow-sm dark:border-neutral-700 dark:bg-bg-primary-dark">
+      <div class="grid gap-0 lg:grid-cols-[280px_1fr]">
+        <div class="border-b border-[#E6E2D9] p-6 sm:p-8 lg:border-b-0 lg:border-r dark:border-neutral-700">
+          <div class="aspect-square overflow-hidden rounded-2xl border border-[#E6E2D9] bg-white dark:border-neutral-700 dark:bg-neutral-800">
+            <img src="/og.jpg" alt="Berkley CullShad fishing lure product photo placeholder" class="h-full w-full object-cover" loading="lazy" />
+          </div>
+          <div class="mt-5">
+            <p class="text-xs font-semibold tracking-[0.12em] text-[#2F7656] dark:text-[#95B89F]">EXAMPLE PRODUCT</p>
+            <h3 class="mt-2 text-2xl font-semibold !text-[#252A27] dark:!text-neutral-100">Berkley CullShad</h3>
+            <p class="mt-1 text-sm text-[#5F675F] dark:text-neutral-400">Swimbait · 6" · Ghost Gill</p>
+            <div class="mt-5 inline-flex items-center gap-2 rounded-full bg-[#DCE8D8] px-4 py-2 text-sm font-medium text-[#204B39] dark:bg-[#204B39]/30 dark:text-[#DCE8D8]">
+              <TrendingDown class="h-4 w-4" />
+              Save up to ${savings}
+            </div>
+          </div>
+        </div>
+
+        <div class="p-6 sm:p-8">
+          <div class="mb-4 flex items-center justify-between">
+            <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-[#5F675F] dark:text-neutral-400">Retailer listings</h4>
+            <span class="text-xs text-[#6B726A] dark:text-neutral-500">Illustrative demo data</span>
+          </div>
+          <div class="space-y-3">
+            {listings.map((listing) => (
+              <div class={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${listing.lowest ? "border-[#204B39]/30 bg-[#DCE8D8]/35 dark:border-[#95B89F]/30 dark:bg-[#204B39]/20" : "border-[#E6E2D9] bg-white dark:border-neutral-700 dark:bg-bg-secondary-dark"}`}>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <p class="font-medium text-[#252A27] dark:text-neutral-100">{listing.retailer}</p>
+                    {listing.lowest && (
+                      <span class="inline-flex items-center gap-1 rounded-full bg-[#204B39] px-2.5 py-0.5 text-[11px] font-medium text-white">
+                        <CheckCircle2 class="h-3 w-3" /> Lowest listed
+                      </span>
+                    )}
+                  </div>
+                  <p class="mt-1 text-sm text-[#5F675F] dark:text-neutral-400">{listing.note}</p>
+                  <p class="mt-1 text-xs text-[#6B726A] dark:text-neutral-500">{listing.shipping}</p>
+                </div>
+                <div class="text-left sm:text-right">
+                  <p class={`text-2xl font-semibold ${listing.lowest ? "text-[#204B39] dark:text-[#DCE8D8]" : "text-[#252A27] dark:text-neutral-100"}`}>${listing.price.toFixed(2)}</p>
+                  <p class="text-xs text-[#6B726A] dark:text-neutral-500">CAD</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p class="mt-5 rounded-xl border border-dashed border-[#D4CEC0] bg-white/70 px-4 py-3 text-xs leading-relaxed text-[#6B726A] dark:border-neutral-700 dark:bg-bg-secondary-dark dark:text-neutral-400">
+            <strong class="font-medium text-[#4F5A52] dark:text-neutral-300">Demo data:</strong> Prices, retailers, and savings shown are illustrative examples only. They are not real-time prices or actual retailer offers.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

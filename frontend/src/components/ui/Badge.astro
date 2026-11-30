@@ -2,16 +2,18 @@
 interface Props {
   variant?: 'primary' | 'accent' | 'neutral' | 'success' | 'warning' | 'error';
   size?: 'sm' | 'default' | 'lg';
+  class?: string;
 }
 
 const {
   variant = 'neutral',
-  size = 'default'
+  size = 'default',
+  class: className = "",
 } = Astro.props;
 
 const variantClasses: Record<string, string> = {
   primary: 'bg-primary/10 text-primary dark:bg-primary/20 dark:text-primary-light',
-  accent: 'bg-accent/20 text-neutral-800 dark:text-accent/30 dark:text-neutral-100',
+  accent: 'bg-accent/20 text-neutral-800 dark:bg-accent/20 dark:text-neutral-100',
   neutral: 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300',
   success: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
   warning: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
@@ -25,6 +27,6 @@ const sizeClasses: Record<string, string> = {
 };
 ---
 
-<span class={`inline-flex items-center font-medium rounded-md transition-colors ${variantClasses[variant]} ${sizeClasses[size]}`}>
+<span class={`inline-flex items-center font-medium rounded-md transition-colors ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}>
   <slot />
 </span>

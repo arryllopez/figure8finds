@@ -1,7 +1,6 @@
 ---
 import Button from "@/components/ui/Button.astro";
 import Badge from "@/components/ui/Badge.astro";
-import AnimatedText from "@/components/ui/AnimatedText.astro";
 import BrowserFrame from "@/components/ui/BrowserFrame.astro";
 import { siteConfig } from "@/config/site";
 import { ArrowRight, ChartColumn } from "@lucide/astro";
@@ -22,51 +21,31 @@ const barCycles = JSON.stringify([
 ]);
 ---
 
-<div class="relative site-container z-20 w-full mx-auto mt-16 px-4 md:mt-18 lg:mt-32 xl:px-0">
+<div class="relative site-container z-20 w-full mx-auto pt-24 px-4 md:pt-28 lg:pt-32 xl:px-0">
   <div class="relative w-full px-4 flex flex-col items-center justify-between md:flex-row mb-16">
     <!-- Left: Text -->
     <div class="relative w-full md:max-w-[520px] md:w-1/2 text-center sm:text-left sm:-mt-8">
       <!-- Badges -->
       <div
         class="flex flex-wrap gap-2 justify-center sm:justify-start mb-6"
-        data-aos="fade-up-xs"
-        data-aos-delay="100"
-        data-aos-duration="500"
-        data-aos-once="true"
       >
         <Badge variant="primary">Open-source</Badge>
         <Badge variant="accent">Astro + Tailwind</Badge>
       </div>
 
       <!-- Title -->
-      <h1 class="mb-4">
-        <AnimatedText
-          content="Ship your SaaS site in days, not weeks"
-          delay={0.1}
-          duration={0.5}
-          stagger={0.08}
-          class="text-4xl text-pri leading-tight md:text-4xl lg:text-6xl font-brand"
-        />
+      <h1 class="mb-4 text-4xl text-pri leading-tight md:text-4xl lg:text-6xl font-brand">
+        Ship your SaaS site in days, not weeks
       </h1>
 
       <!-- Subtitle -->
-      <div class="mb-6">
-        <AnimatedText
-          content="A design-led, open-source SaaS template with 15+ modular sections, built-in dark mode, and Lighthouse 95+ out of the box. Astro + Tailwind by default."
-          delay={0.3}
-          duration={0.5}
-          stagger={0.015}
-          class="text-base text-neutral-600 dark:text-neutral-300 leading-relaxed"
-        />
-      </div>
+      <p class="mb-6 text-base text-neutral-600 dark:text-neutral-300 leading-relaxed">
+        A design-led, open-source SaaS template with 15+ modular sections, built-in dark mode, and Lighthouse 95+ out of the box. Astro + Tailwind by default.
+      </p>
 
       <!-- Buttons -->
       <div
         class="flex flex-wrap gap-3 justify-center sm:justify-start"
-        data-aos="fade-up-sm"
-        data-aos-delay="600"
-        data-aos-duration="500"
-        data-aos-once="true"
       >
         <Button url={siteConfig.social.github} type="fill" target="_blank">
 
@@ -81,10 +60,6 @@ const barCycles = JSON.stringify([
     <!-- Right: Product Preview (Dashboard mock) -->
     <div
       class="relative justify-end w-full mt-16 md:flex md:pl-10 md:w-1/2 md:mt-0 md:translate-y-4 xl:translate-y-0"
-      data-aos="fade-left-sm"
-      data-aos-delay="300"
-      data-aos-duration="800"
-      data-aos-once="true"
     >
       <BrowserFrame url="ricoui.com" className="w-full">
         <div class="p-5 md:p-6 h-[300px] md:h-[350px] flex flex-col gap-4">
