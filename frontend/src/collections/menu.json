@@ -2,6 +2,5 @@
   { "name": "Home", "url": "/" },
   { "name": "Find Tackle", "url": "/find-tackle" },
   { "name": "Categories", "url": "/categories" },
-  { "name": "Retailers", "url": "/retailers" },
   { "name": "About", "url": "/about" }
 ]
