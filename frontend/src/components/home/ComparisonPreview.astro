@@ -24,12 +24,12 @@ const savings = (highest - lowest).toFixed(2);
       <div class="grid gap-0 lg:grid-cols-[280px_1fr]">
         <div class="border-b border-[#E6E2D9] p-6 sm:p-8 lg:border-b-0 lg:border-r dark:border-neutral-700">
           <div class="aspect-square overflow-hidden rounded-2xl border border-[#E6E2D9] bg-white dark:border-neutral-700 dark:bg-neutral-800">
-            <img src="/og.jpg" alt="Berkley CullShad fishing lure product photo placeholder" class="h-full w-full object-cover" loading="lazy" />
+            <img src="/assets/cullshad.webp" alt="Fishing lure product photo" class="h-full w-full object-contain" loading="lazy" />
           </div>
           <div class="mt-5">
             <p class="text-xs font-semibold tracking-[0.12em] text-[#2F7656] dark:text-[#95B89F]">EXAMPLE PRODUCT</p>
             <h3 class="mt-2 text-2xl font-semibold !text-[#252A27] dark:!text-neutral-100">Berkley CullShad</h3>
-            <p class="mt-1 text-sm text-[#5F675F] dark:text-neutral-400">Swimbait · 6" · Ghost Gill</p>
+            <p class="mt-1 text-sm text-[#5F675F] dark:text-neutral-400">Swimbait · 6" · Albino Shad</p>
             <div class="mt-5 inline-flex items-center gap-2 rounded-full bg-[#DCE8D8] px-4 py-2 text-sm font-medium text-[#204B39] dark:bg-[#204B39]/30 dark:text-[#DCE8D8]">
               <TrendingDown class="h-4 w-4" />
               Save up to ${savings}
@@ -38,9 +38,8 @@ const savings = (highest - lowest).toFixed(2);
         </div>
 
         <div class="p-6 sm:p-8">
-          <div class="mb-4 flex items-center justify-between">
+          <div class="mb-4">
             <h4 class="text-sm font-semibold uppercase tracking-[0.12em] text-[#5F675F] dark:text-neutral-400">Retailer listings</h4>
-            <span class="text-xs text-[#6B726A] dark:text-neutral-500">Illustrative demo data</span>
           </div>
           <div class="space-y-3">
             {listings.map((listing) => (
@@ -64,9 +63,6 @@ const savings = (highest - lowest).toFixed(2);
               </div>
             ))}
           </div>
-          <p class="mt-5 rounded-xl border border-dashed border-[#D4CEC0] bg-white/70 px-4 py-3 text-xs leading-relaxed text-[#6B726A] dark:border-neutral-700 dark:bg-bg-secondary-dark dark:text-neutral-400">
-            <strong class="font-medium text-[#4F5A52] dark:text-neutral-300">Demo data:</strong> Prices, retailers, and savings shown are illustrative examples only. They are not real-time prices or actual retailer offers.
-          </p>
         </div>
       </div>
     </div>

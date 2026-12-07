@@ -22,26 +22,6 @@ import Badge from "@/components/ui/Badge.astro";
       </p>
 
       <form class="mt-8" action="/find-tackle" method="get" role="search" id="hero-search-form">
-        <label for="gear-search" class="sr-only">Search for fishing gear</label>
-        <div class="flex flex-col gap-3 sm:flex-row">
-          <div class="relative flex-1">
-            <Search class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#6B726A]" />
-            <input
-              id="gear-search"
-              name="q"
-              type="search"
-              placeholder="Search rods, reels, lures and more..."
-              class="w-full rounded-xl border border-[#E6E2D9] bg-white py-3.5 pl-12 pr-4 text-[#252A27] placeholder:text-[#8A9088] shadow-sm focus:border-[#204B39]/40 focus:outline-none focus:ring-2 focus:ring-[#204B39]/20 dark:border-neutral-700 dark:bg-bg-secondary-dark dark:text-neutral-100"
-            />
-          </div>
-          <button
-            type="submit"
-            class="inline-flex items-center justify-center rounded-xl bg-[#204B39] px-7 py-3.5 font-medium text-white transition-all duration-200 hover:bg-[#2F7656] hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#204B39]/40 focus:ring-offset-2"
-          >
-            Find Gear
-          </button>
-        </div>
-
         <div class="mt-8">
           <p class="mb-3 text-xs font-semibold tracking-[0.16em] text-[#5F675F] dark:text-neutral-400">WHERE DO YOU WANT TO SHOP?</p>
           <div class="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Shopping mode">
@@ -107,6 +87,26 @@ import Badge from "@/components/ui/Badge.astro";
               <option value="250">Within 250 km</option>
             </select>
           </div>
+        </div>
+
+        <label for="gear-search" class="sr-only">Search for fishing gear</label>
+        <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+          <div class="relative flex-1">
+            <Search class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#6B726A]" />
+            <input
+              id="gear-search"
+              name="q"
+              type="search"
+              placeholder="Search rods, reels, lures and more..."
+              class="w-full rounded-xl border border-[#E6E2D9] bg-white py-3.5 pl-12 pr-4 text-[#252A27] placeholder:text-[#8A9088] shadow-sm focus:border-[#204B39]/40 focus:outline-none focus:ring-2 focus:ring-[#204B39]/20 dark:border-neutral-700 dark:bg-bg-secondary-dark dark:text-neutral-100"
+            />
+          </div>
+          <button
+            type="submit"
+            class="inline-flex items-center justify-center rounded-xl bg-[#204B39] px-7 py-3.5 font-medium text-white transition-all duration-200 hover:bg-[#2F7656] hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#204B39]/40 focus:ring-offset-2"
+          >
+            Find Gear
+          </button>
         </div>
       </form>
     </div>

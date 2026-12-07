@@ -1,10 +1,10 @@
 ---
 const categories = [
-  { name: "Fishing Rods", description: "Casting, spinning, and trolling rods", image: "/og.jpg" },
-  { name: "Fishing Reels", description: "Baitcasting, spinning, and fly reels", image: "/assets/blog/cover.jpg" },
-  { name: "Fishing Lures", description: "Hard baits, soft plastics, and jigs", image: "/assets/homepage-pike.png" },
-  { name: "Tackle & Accessories", description: "Tackle boxes, tools, and essentials", image: "/assets/article-cover.jpg" },
-  { name: "Fishing Line", description: "Braid, fluorocarbon, and mono", image: "/og.jpg" },
+  { name: "Fishing Rods", description: "Casting, spinning, and trolling rods", image: "/assets/fishingRodsHomepage.jpg" },
+  { name: "Fishing Reels", description: "Baitcasting, spinning, and fly reels", image: "/assets/fishingReelsHomepage.jpg" },
+  { name: "Fishing Lures", description: "Hard baits, soft plastics, and jigs", image: "/assets/fishingLuresHomepagewebp.webp" },
+  { name: "Tackle & Accessories", description: "Tackle boxes, tools, and essentials", image: "/assets/fishingTackleHomepage.jpg" },
+  { name: "Clothing", description: "Outdoor clothing & apparel", image: "/assets/clothingHomepage.jpg" },
   { name: "Fishing Electronics", description: "Fish finders, sonar, and GPS", image: "/assets/blog/cover.jpg" },
 ];
 ---
@@ -32,7 +32,7 @@ const categories = [
               decoding="async"
             />
             <div class="absolute inset-0 bg-gradient-to-t from-[#161916]/75 via-[#161916]/20 to-transparent"></div>
-            <div class="absolute inset-x-0 bottom-0 p-5">
+            <div class="category-card-copy absolute inset-x-0 bottom-0 p-5">
               <h3 class="text-xl font-semibold !text-white">{category.name}</h3>
               <p class="mt-1 text-sm text-white/85">{category.description}</p>
               <span class="mt-3 inline-flex items-center text-sm font-medium text-[#DCE8D8]">
@@ -46,3 +46,9 @@ const categories = [
     </div>
   </div>
 </section>
+
+<style>
+  .category-card-copy {
+    text-shadow: 0 1px 3px rgb(0 0 0 / 55%);
+  }
+</style>
