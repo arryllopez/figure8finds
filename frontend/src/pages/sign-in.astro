@@ -1,11 +1,26 @@
 ---
 import Layout from "@/layouts/Layout.astro";
-import PageHeader from "@/components/elements/PageHeader.astro";
+import PageHeading from "@/components/site/PageHeading.astro";
 ---
 
-<Layout title="Sign-in" description="Sign in">
-  <PageHeader title="Sign-in" description="Coming soon." />
-  <section class="site-container py-16 md:py-24">
-    <p class="text-neutral-600 dark:text-neutral-400">This page is under construction.</p>
-  </section>
+<Layout title="Sign in" description="Sign-in information for Figure 8 Finds." noIndex>
+  <main id="main-content">
+    <PageHeading
+      eyebrow="Account access"
+      title="Sign in"
+      description="Account access is not connected in this standalone demonstration."
+    />
+    <section class="site-container plain-section">
+      <div class="content-panel">
+        <p class="draft-notice">
+          No account is created, and no credentials are collected or sent.
+        </p>
+        <p>Browse the local mock catalogue without signing in.</p>
+        <a class="button button-forest" href="/find-tackle">Find fishing gear</a>
+        <p style="margin-top: 1rem">
+          New to Figure 8 Finds? <a href="/sign-up">See the demo sign-up page</a>.
+        </p>
+      </div>
+    </section>
+  </main>
 </Layout>

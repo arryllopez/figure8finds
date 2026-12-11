@@ -1,53 +1,54 @@
 ---
-import Meta from './Meta.astro';
-import Footer from "@/components/sections/Footer.astro";
-import Header from "@/components/sections/Header.astro";
-import TrackGa from "@/components/widgets/TrackGa.astro";
+import SiteFooter from "@/components/site/SiteFooter.astro";
+import SiteHeader from "@/components/site/SiteHeader.astro";
+import { siteConfig } from "@/config/site";
+import "../styles/global.css";
+
 interface Props {
-	title?: string | undefined;
-	description?: string | undefined;
-	keywords?: string | undefined;
+  title: string;
+  description: string;
+  noIndex?: boolean;
 }
 
-const {
-	title,
-	description,
-	keywords
-} = Astro.props;
-
-
-import "../styles/global.css";
-import '../styles/article.css';
-import '../styles/article-enhancements.css';
+const { title, description, noIndex = false } = Astro.props;
+const canonicalUrl = new URL(Astro.url.pathname, siteConfig.url).toString();
+const socialImage = new URL("/assets/homepage-pike.png", siteConfig.url).toString();
 ---
 
-<html lang="">
+<!doctype html>
+<html lang="en-CA">
   <head>
     <meta charset="UTF-8" />
-    <Meta
-      title = {title}
-      description = {description}
-      keywords = {keywords}
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f0e7" />
+    <meta name="description" content={description} />
+    {noIndex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/webp" href="/assets/logo.webp" />
+    <link
+      rel="preload"
+      as="image"
+      href="/assets/optimized/pike-720.webp"
+      imagesrcset="/assets/optimized/pike-720.webp 720w, /assets/optimized/pike-1200.webp 1200w"
+      imagesizes="(min-width: 800px) 46vw, calc(100vw - 2.5rem)"
+      type="image/webp"
     />
-    <TrackGa />
-    <!-- Used to add dark mode right away, adding here prevents any flicker -->
-    <script is:inline>
-      if (typeof Storage !== 'undefined') {
-        if (
-          localStorage.getItem('dark_mode') &&
-          localStorage.getItem('dark_mode') == 'true'
-        ) {
-          document.documentElement.classList.add('dark')
-        }
-      }
-    </script>
-
-    <link rel="icon" type="image/x-icon" href="/favicon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={siteConfig.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={socialImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={socialImage} />
+    <title>{title} | Figure 8 Finds</title>
   </head>
-  <body class="antialiased bg-bg-primary dark:bg-bg-primary-dark max-w-full overflow-x-hidden">
-    <Header />
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <SiteHeader />
     <slot />
-    <Footer />
-    <script src="../assets/js/main.js"></script>
+    <SiteFooter />
   </body>
 </html>

@@ -1,0 +1,31 @@
+---
+import type { ProductCategoryInfo } from "@/data/mock-data";
+
+interface Props {
+  category: ProductCategoryInfo;
+  index?: number;
+}
+
+const { category, index = 1 } = Astro.props;
+---
+
+<a class="category-card" href={`/find-tackle?category=${category.slug}`}>
+  <div class="category-image-wrap">
+    <img
+      src={category.image}
+      srcset={category.imageSrcSet}
+      sizes="(min-width: 1200px) 31vw, (min-width: 600px) 33vw, 48vw"
+      alt={category.imageAlt}
+      loading="lazy"
+      decoding="async"
+      width="640"
+      height="427"
+    />
+    <span class="category-index">{String(index).padStart(2, "0")}</span>
+  </div>
+  <div class="category-card-copy">
+    <h3>{category.name}</h3>
+    <p>{category.description}</p>
+    <span class="text-link">Explore category <span aria-hidden="true">→</span></span>
+  </div>
+</a>

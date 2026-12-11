@@ -1,6 +1,0 @@
-[
-  { "name": "Home", "url": "/" },
-  { "name": "Find Tackle", "url": "/find-tackle" },
-  { "name": "Categories", "url": "/categories" },
-  { "name": "About", "url": "/about" }
-]
