@@ -55,50 +55,51 @@ public class SailScraper {
         try (Playwright playwright = Playwright.create()) {
             Browser browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(true));
             Page page = browser.newPage();
-            page.navigate(url,
-                    new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED).setTimeout(60_000));
-            Locator products = page.locator("a.ss__product-card-custom");
-            products.first().waitFor();
+            for (int i = 1; i <= 10; i++) { // Scrape first 10 pages of the category
+                String paginatedUrl = url + "?page=" + i;
+                page.navigate(paginatedUrl,
+                        new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED).setTimeout(60_000));
+                Locator products = page.locator("a.ss__product-card-custom");
+                products.first().waitFor();
+                for (int j = 0; j < products.count(); j++) {
+                    String productNameResult;
+                    String productPriceResult;
+                    String originalPriceResult;
+                    String salePriceResult;
+                    String productUrlResult;
 
-            for (int i = 0; i < products.count(); i++) {
-                String productNameResult;
-                String productPriceResult;
-                String originalPriceResult;
-                String salePriceResult;
-                String productUrlResult;
+                    Locator product = products.nth(j);
+                    Locator salePrice = product.locator(".ss__price--sale"); // class for products on sale (new price)
+                    Locator originalPrice = product.locator(".ss__price--compare"); // old price for products on sale
+                    Locator regularPrice = product.locator(".ss__price"); // class for products not on sale
+                    Locator productName = product.locator(".ss__product-name");
 
-                Locator product = products.nth(i);
-                Locator salePrice = product.locator(".ss__price--sale"); // class for products on sale (new price)
-                Locator originalPrice = product.locator(".ss__price--compare"); // old price for products on sale
-                Locator regularPrice = product.locator(".ss__price"); // class for products not on sale
-                Locator productName = product.locator(".ss__product-name");
-
-                productNameResult = productName.first().innerText().trim();
-                if (salePrice.count() > 0) {
-                    salePriceResult = salePrice.first().innerText().trim();
-                    productPriceResult = salePriceResult;
-                    if (originalPrice.count() > 0) {
-                        originalPriceResult = originalPrice.first().innerText().trim();
-                    } else {
+                    productNameResult = productName.first().innerText().trim();
+                    if (salePrice.count() > 0) {
+                        salePriceResult = salePrice.first().innerText().trim();
+                        productPriceResult = salePriceResult;
+                        if (originalPrice.count() > 0) {
+                            originalPriceResult = originalPrice.first().innerText().trim();
+                        } else {
+                            originalPriceResult = "Unavailable";
+                            System.err.println("No original price found for product: " + productNameResult);
+                        }
+                    } else if (regularPrice.count() > 0) {
+                        productPriceResult = regularPrice.first().innerText().trim();
                         originalPriceResult = "Unavailable";
-                        System.err.println("No original price found for product: " + productNameResult);
+                        salePriceResult = "Unavailable";
+                    } else {
+                        productPriceResult = "Unavailable";
+                        originalPriceResult = "Unavailable";
+                        salePriceResult = "Unavailable";
+                        System.err.println("No prices found for product: " + productNameResult);
                     }
-                } else if (regularPrice.count() > 0) {
-                    productPriceResult = regularPrice.first().innerText().trim();
-                    originalPriceResult = "Unavailable";
-                    salePriceResult = "Unavailable";
-                } else {
-                    productPriceResult = "Unavailable";
-                    originalPriceResult = "Unavailable";
-                    salePriceResult = "Unavailable";
-                    System.err.println("No prices found for product: " + productNameResult);
+                    productUrlResult = product.getAttribute("href");
+
+                    formatDetails(productNameResult, productPriceResult, originalPriceResult, salePriceResult,
+                            productUrlResult);
                 }
-                productUrlResult = product.getAttribute("href");
-
-                formatDetails(productNameResult, productPriceResult, originalPriceResult, salePriceResult,
-                        productUrlResult);
             }
-
             browser.close();
         } catch (Exception e) {
             e.printStackTrace();
