@@ -47,7 +47,7 @@ build/
 out/
 backend/mvnw
 backend/mvnw.cmd
-backend/pom.xml
+
 
 # image files
 *.webp
