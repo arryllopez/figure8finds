@@ -400,6 +400,10 @@ h3 {
   margin: 0;
 }
 
+.plain-section > .mock-data-notice {
+  margin-bottom: 0.8rem;
+}
+
 .notice-mark {
   display: grid;
   width: 1.3rem;
