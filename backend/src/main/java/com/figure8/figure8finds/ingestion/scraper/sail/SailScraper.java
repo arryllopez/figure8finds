@@ -1,29 +1,33 @@
 package com.figure8.figure8finds.ingestion.scraper.sail;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.TreeSet;
+import java.util.LinkedHashMap;
 
-import java.util.Map;
-import java.util.HashMap;
-
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Component;
 
-import com.microsoft.playwright.Browser;
-import com.microsoft.playwright.BrowserType;
-import com.microsoft.playwright.Locator;
-import com.microsoft.playwright.Page;
-import com.microsoft.playwright.Playwright;
-import com.microsoft.playwright.Response;
-import com.microsoft.playwright.TimeoutError;
-import com.microsoft.playwright.options.WaitUntilState;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import com.figure8.figure8finds.ingestion.scraper.RetailerScraper;
 
 @Component
-public class SailScraper {
+public class SailScraper implements RetailerScraper {
     private static final String BASE_URL = "https://www.sail.ca/en-ca/collections/";
     private static final String BASE_SITE_URL = "https://www.sail.ca";
+    private static final int API_PAGE_SIZE = 25;
+    private static final int MAX_CATEGORY_PAGES = 10;
+    private static final int REQUEST_TIMEOUT_MILLIS = 60_000;
+    private static final String USER_AGENT = "Mozilla/5.0";
 
-    // @Scheduled(cron = "0 0 0 * * ?") // Runs every day at midnight (to be
-    // determined)
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
     public void scrape() {
         scrapeSailFishingRods();
         scrapeSailFishingReels();
@@ -57,146 +61,191 @@ public class SailScraper {
         scrapeCategory(url);
     }
 
-    // This method expects the actual URL from the product card link.
+    @Override
+    public void scrape(String categoryUrl) {
+        if (categoryUrl == null || !categoryUrl.startsWith(BASE_URL)) {
+            throw new IllegalArgumentException("Expected a SAIL collection URL: " + categoryUrl);
+        }
+        scrapeCategory(categoryUrl);
+    }
+
     private availabilitySpecs scrapeAvailability(String url) {
-        Map<String, String> storeSpecificAvailability = new HashMap<>();
-        Map<String, String> pickupAvailability = new HashMap<>();
-        boolean onlineDelivery;
+        Document page;
+        try {
+            page = Jsoup.connect(url)
+                    .userAgent(USER_AGENT)
+                    .timeout(REQUEST_TIMEOUT_MILLIS)
+                    .maxBodySize(0)
+                    .get();
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to fetch SAIL product availability from " + url, e);
+        }
 
-        try (Playwright playwright = Playwright.create()) {
-            Browser browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(true));
-            Page page = browser.newPage();
-            page.navigate(url,
-                    new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED).setTimeout(60_000));
+        Element deliveryStatus = page.selectFirst(
+                ".pickup-availability__column-shipping .pickup-location__text");
+        if (deliveryStatus == null) {
+            throw new IllegalStateException("Online delivery availability was not found for " + url);
+        }
+        boolean onlineDelivery = deliveryStatus.text().trim().equalsIgnoreCase("Available");
 
-            Locator deliveryStatus = page.locator(
-                    ".pickup-availability__column-shipping .pickup-location__text");
-            deliveryStatus.waitFor(new Locator.WaitForOptions().setTimeout(10_000));
-            onlineDelivery = deliveryStatus.first().innerText().trim().equalsIgnoreCase("Available");
-
-            Locator locations = page.locator(".pickup-location__wrapper");
-            if (locations.count() == 0) {
-                throw new IllegalStateException("Store availability was not found for " + url);
+        var storeSpecificAvailability = new java.util.LinkedHashMap<String, String>();
+        var pickupAvailability = new java.util.LinkedHashMap<String, String>();
+        var locations = page.select(".pickup-location__wrapper");
+        if (locations.isEmpty()) {
+            throw new IllegalStateException("Store availability was not found for " + url);
+        }
+        for (Element location : locations) {
+            String storeName = location.attr("data-location-name").trim();
+            var statuses = location.select(".location__availability-wrapper");
+            if (storeName.isEmpty() || statuses.size() < 2) {
+                throw new IllegalStateException("Incomplete availability data for a store at " + url);
             }
-            for (int i = 0; i < locations.count(); i++) {
-                Locator location = locations.nth(i);
-                String storeName = location.getAttribute("data-location-name");
-                Locator statuses = location.locator(".location__availability-wrapper");
-                if (storeName == null || statuses.count() < 2) {
-                    throw new IllegalStateException("Incomplete availability data for a store at " + url);
-                }
 
-                pickupAvailability.put(storeName, statuses.nth(0).innerText().trim());
-                storeSpecificAvailability.put(storeName, statuses.nth(1).innerText().trim());
-            }
+            pickupAvailability.put(storeName, statuses.get(0).text().trim());
+            storeSpecificAvailability.put(storeName, statuses.get(1).text().trim());
         }
 
         return new availabilitySpecs(storeSpecificAvailability, pickupAvailability, onlineDelivery);
     }
 
     private void scrapeCategory(String url) {
-        try (Playwright playwright = Playwright.create()) {
-            Browser browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(true));
-            Page page = browser.newPage();
-            for (int i = 1; i <= 10; i++) { // Scrape first 10 pages of the category
-                String paginatedUrl = url + "?page=" + i;
-                Response response = page.navigate(paginatedUrl,
-                        new Page.NavigateOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED).setTimeout(60_000));
-                Locator products = page.locator("#ResultsList a.ss__product-card-custom");
-                try {
-                    products.first().waitFor();
-                } catch (TimeoutError e) {
-                    String bodyText = page.locator("body").innerText();
-                    String bodyPreview = bodyText.substring(0, Math.min(bodyText.length(), 500));
-                    System.err.printf(
-                            "Product cards not found. HTTP status: %s, final URL: %s, title: %s%nPage text: %s%n",
-                            response == null ? "unknown" : response.status(), page.url(), page.title(), bodyPreview);
-                    throw e;
-                }
-                for (int j = 0; j < products.count(); j++) {
-                    availabilitySpecs availability;
-                    String productNameResult;
-                    String productPriceResult;
-                    String originalPriceResult;
-                    String salePriceResult;
-                    String productUrlResult;
-                    
-                    Locator product = products.nth(j);
-                    Locator salePrice = product.locator(".ss__price--sale"); // class for products on sale (new price)
-                    Locator originalPrice = product.locator(".ss__price--compare"); // old price for products on sale
-                    Locator regularPrice = product.locator(".ss__price"); // class for products not on sale
-                    Locator productName = product.locator(".ss__product-name");
-                    Locator productLink = product.locator("a.ss__product-card-link");
-
-                    productNameResult = productName.first().innerText().trim();
-                    if (salePrice.count() > 0) {
-                        salePriceResult = salePrice.first().innerText().trim();
-                        productPriceResult = salePriceResult;
-                        if (originalPrice.count() > 0) {
-                            originalPriceResult = originalPrice.first().innerText().trim();
-                        } else {
-                            originalPriceResult = "Unavailable";
-                            System.err.println("No original price found for product: " + productNameResult);
-                        }
-                    } else if (regularPrice.count() > 0) {
-                        productPriceResult = regularPrice.first().innerText().trim();
-                        originalPriceResult = "Unavailable";
-                        salePriceResult = "Unavailable";
-                    } else {
-                        productPriceResult = "Unavailable";
-                        originalPriceResult = "Unavailable";
-                        salePriceResult = "Unavailable";
-                        System.err.println("No prices found for product: " + productNameResult);
-                    }
-                    String productHref = productLink.getAttribute("href");
-                    productUrlResult = productHref == null ? null : BASE_SITE_URL + productHref;
-
-                    availability = scrapeAvailability(productUrlResult);
-
-                    formatDetails(productNameResult, productPriceResult, originalPriceResult, salePriceResult,
-                            productUrlResult, availability);
-                }
+        for (int page = 1; page <= MAX_CATEGORY_PAGES; page++) {
+            String productsUrl = url + "/products.json?limit=" + API_PAGE_SIZE + "&page=" + page;
+            JsonNode products = fetchProducts(productsUrl);
+            if (products.isEmpty()) {
+                break;
             }
-            browser.close();
-        } catch (Exception e) {
-            e.printStackTrace();
+            for (JsonNode product : products) {
+                scrapeProduct(product);
+            }
         }
     }
 
+    private JsonNode fetchProducts(String url) {
+        String responseBody;
+        try {
+            responseBody = Jsoup.connect(url)
+                    .userAgent(USER_AGENT)
+                    .ignoreContentType(true)
+                    .timeout(REQUEST_TIMEOUT_MILLIS)
+                    .maxBodySize(0)
+                    .execute()
+                    .body();
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to fetch SAIL products from " + url, e);
+        }
+
+        JsonNode response;
+        try {
+            response = objectMapper.readTree(responseBody);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Failed to parse SAIL product response from " + url, e);
+        }
+        if (response == null || !response.path("products").isArray()) {
+            throw new IllegalStateException("SAIL product response did not contain a products array: " + url);
+        }
+        return response.path("products");
+    }
+
+    private void scrapeProduct(JsonNode product) {
+        String productName = requiredText(product, "title");
+        String handle = requiredText(product, "handle");
+        String productUrl = BASE_SITE_URL + "/en-ca/products/" + handle;
+        PriceSummary prices = summarizePrices(product, productName);
+        if (!isAvailable(prices.productPrice()) && !isAvailable(prices.salePrice())) {
+            System.err.println("No prices found for product: " + productName);
+        }
+
+        availabilitySpecs availability = scrapeAvailability(productUrl);
+        formatDetails(productName, prices.productPrice(), prices.originalPrice(), prices.salePrice(),
+                prices.savings(), productUrl, availability);
+    }
+
+    private String requiredText(JsonNode node, String field) {
+        String value = node.path(field).asText("").trim();
+        if (value.isEmpty()) {
+            throw new IllegalStateException("SAIL product is missing required field: " + field);
+        }
+        return value;
+    }
+
+    private PriceSummary summarizePrices(JsonNode product, String productName) {
+        JsonNode variants = product.path("variants");
+        if (!variants.isArray()) {
+            throw new IllegalStateException("SAIL product has no variants array: " + productName);
+        }
+
+        TreeSet<BigDecimal> productPrices = new TreeSet<>();
+        TreeSet<BigDecimal> salePrices = new TreeSet<>();
+        TreeSet<BigDecimal> originalPrices = new TreeSet<>();
+        TreeSet<BigDecimal> savings = new TreeSet<>();
+
+        for (JsonNode variant : variants) {
+            String variantName = variant.path("title").asText("unknown");
+            BigDecimal price = readPrice(variant.path("price"), productName, variantName);
+            if (price == null || price.signum() == 0) {
+                continue;
+            }
+            if (price.signum() < 0) {
+                throw new IllegalStateException("Negative SAIL price for product: " + productName);
+            }
+            productPrices.add(price);
+
+            BigDecimal compareAtPrice = readPrice(variant.path("compare_at_price"), productName, variantName);
+            if (compareAtPrice != null && compareAtPrice.compareTo(price) > 0) {
+                salePrices.add(price);
+                originalPrices.add(compareAtPrice);
+                savings.add(compareAtPrice.subtract(price));
+            }
+        }
+
+        if (!salePrices.isEmpty()) {
+            return new PriceSummary(
+                    formatPriceRange(salePrices),
+                    formatPriceRange(originalPrices),
+                    formatPriceRange(salePrices),
+                    formatPriceRange(savings));
+        }
+        return new PriceSummary(formatPriceRange(productPrices), "Unavailable", "Unavailable", "Unavailable");
+    }
+
+    private BigDecimal readPrice(JsonNode value, String productName, String variantName) {
+        if (value == null || value.isMissingNode() || value.isNull() || value.asText().isBlank()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(value.asText());
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException(
+                    "Invalid SAIL price for product " + productName + ", variant " + variantName, e);
+        }
+    }
+
+    private String formatPriceRange(TreeSet<BigDecimal> prices) {
+        if (prices.isEmpty()) {
+            return "Unavailable";
+        }
+        String minimum = formatPrice(prices.first());
+        if (prices.size() == 1) {
+            return minimum;
+        }
+        return minimum + " - " + formatPrice(prices.last());
+    }
+
+    private String formatPrice(BigDecimal price) {
+        return "$" + price.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
     private void formatDetails(String productName, String productPrice, String originalPrice, String salePrice,
-            String productUrl, availabilitySpecs availability) {
-        boolean onSale = isAvailable(originalPrice);
+            String savings, String productUrl, availabilitySpecs availability) {
+        boolean onSale = isAvailable(originalPrice) && isAvailable(salePrice);
         StringBuilder output = new StringBuilder()
                 .append("Product Name: ").append(productName).append(System.lineSeparator());
 
         if (onSale) {
             output.append("Original Price: ").append(originalPrice).append(System.lineSeparator())
-                    .append("Sale Price: ").append(salePrice).append(System.lineSeparator());
-
-            if (isAvailable(salePrice)) {
-                try {
-                    BigDecimal savings = parsePrice(originalPrice).subtract(parsePrice(salePrice));
-                    if (savings.signum() > 0) {
-                        output.append("Savings: $")
-                                .append(savings.setScale(2, RoundingMode.HALF_UP).toPlainString())
-                                .append(System.lineSeparator());
-                    } else {
-                        output.append("Savings: Unavailable").append(System.lineSeparator());
-                        System.err.println("Sale price is not below regular price for product: " + productName);
-                    }
-                } catch (NumberFormatException e) {
-                    output.append("Savings: Unavailable").append(System.lineSeparator());
-                    System.err.println("Could not calculate savings for product: " + productName);
-                }
-            } else {
-                output.append("Savings: Unavailable").append(System.lineSeparator());
-                System.err.println("Sale price missing for product with an original price: " + productName);
-            }
-        } else if (isAvailable(salePrice)) {
-            output.append("Sale Price: ").append(salePrice).append(System.lineSeparator())
-                    .append("Original Price: Unavailable").append(System.lineSeparator())
-                    .append("Savings: Unavailable").append(System.lineSeparator());
-            System.err.println("Sale price found without an original price for product: " + productName);
+                    .append("Sale Price: ").append(salePrice).append(System.lineSeparator())
+                    .append("Savings: ").append(savings).append(System.lineSeparator());
         } else {
             output.append("Price: ").append(productPrice).append(System.lineSeparator())
                     .append("Status: Not on sale").append(System.lineSeparator());
@@ -216,16 +265,11 @@ public class SailScraper {
         System.out.println(output);
     }
 
-    private boolean isAvailable(String price) {
-        return price != null && !price.isBlank() && !price.equalsIgnoreCase("Unavailable");
+    private record PriceSummary(String productPrice, String originalPrice, String salePrice, String savings) {
     }
 
-    private BigDecimal parsePrice(String price) {
-        String numericPrice = price.replaceAll("[^\\d.]", "");
-        if (numericPrice.isEmpty()) {
-            throw new NumberFormatException("Price contains no numeric value: " + price);
-        }
-        return new BigDecimal(numericPrice);
+    private boolean isAvailable(String price) {
+        return price != null && !price.isBlank() && !price.equalsIgnoreCase("Unavailable");
     }
 
     public static void main(String[] args) {
