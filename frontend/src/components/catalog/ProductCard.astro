@@ -1,0 +1,67 @@
+---
+import {
+  getCategoryName,
+  getLowestMockPrice,
+  type MockProduct,
+} from "@/data/mock-data";
+
+interface Props {
+  product: MockProduct;
+}
+
+const { product } = Astro.props;
+const lowestPrice = getLowestMockPrice(product);
+const modes = [...new Set(product.offers.map((offer) => offer.mode))].join(",");
+---
+
+<article
+  class="product-card"
+  data-product-card
+  data-product-id={product.id}
+  data-product-name={product.name}
+  data-category={product.category}
+  data-modes={modes}
+  data-price={lowestPrice}
+>
+  <div class="product-image-wrap">
+    <img
+      src={product.image}
+      srcset={product.imageSrcSet}
+      sizes="(min-width: 1200px) 31vw, (min-width: 600px) 50vw, calc((100vw - 3.75rem) / 2)"
+      alt={product.imageAlt}
+      width="640"
+      height="427"
+      loading="lazy"
+      decoding="async"
+    />
+    {product.imageRole === "illustrative" && (
+      <span class="product-image-note">Illustrative photo</span>
+    )}
+    <span class="product-category">{getCategoryName(product.category)}</span>
+  </div>
+  <div class="product-card-body">
+    <p class="product-kicker">Example product</p>
+    <h3>{product.name}</h3>
+    <p class="product-summary">{product.summary}</p>
+    <div class="product-card-bottom">
+      <div>
+        <p class="mock-label">Lowest sample price</p>
+        <p class="product-price">
+          ${lowestPrice.toFixed(2)} <span>CAD</span>
+        </p>
+      </div>
+      <button
+        class="compare-button"
+        type="button"
+        data-compare-button
+        aria-pressed="false"
+        aria-label={`Add ${product.name} to local comparison`}
+      >
+        Compare
+      </button>
+    </div>
+    <p class="offer-count">
+      {product.offers.length} illustrative listings · not verified
+    </p>
+  </div>
+</article>

@@ -1,22 +1,167 @@
 ---
+import CategoryCard from "@/components/catalog/CategoryCard.astro";
+import MockDataNotice from "@/components/catalog/MockDataNotice.astro";
+import SearchForm from "@/components/search/SearchForm.astro";
 import Layout from "@/layouts/Layout.astro";
-import Hero from "@/components/home/Hero.astro";
-import ComparisonPreview from "@/components/home/ComparisonPreview.astro";
-import Categories from "@/components/home/Categories.astro";
-import Benefits from "@/components/home/Benefits.astro";
-import FinalCta from "@/components/home/FinalCta.astro";
+import { getLowestMockPrice, mockProducts, productCategories } from "@/data/mock-data";
 
-const title = "Figure 8 Finds — Compare Fishing Gear Prices Across Canada";
-const description =
-  "Compare fishing gear prices from Canadian retailers and local tackle shops. Find the gear you want, compare total costs, and spend more time fishing.";
+const featuredProduct = mockProducts[0];
 ---
 
-<Layout title={title} description={description}>
-  <main>
-    <Hero />
-    <ComparisonPreview />
-    <Categories />
-    <Benefits />
-    <FinalCta />
+<Layout
+  title="Compare fishing gear prices across Canada"
+  description="Find fishing gear, compare illustrative Canadian retailer listings, and discover local tackle shops."
+>
+  <main id="main-content">
+    <section class="hero">
+      <div class="site-container hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow">A field guide for Canadian anglers</p>
+          <h1 class="display-heading">
+            Find the right gear.<br />
+            <em>Get back out there.</em>
+          </h1>
+          <p class="hero-description">
+            Search rods, reels, lures, and more. Compare example listings from
+            online shops and independent tackle stores.
+          </p>
+          <SearchForm />
+        </div>
+        <figure class="hero-art">
+          <img
+            src="/assets/homepage-pike.png"
+            srcset="/assets/optimized/pike-720.webp 720w, /assets/optimized/pike-1200.webp 1200w"
+            sizes="(min-width: 800px) 46vw, calc(100vw - 2.5rem)"
+            alt="Northern pike suspended in dark lake water"
+            width="1536"
+            height="1024"
+            fetchpriority="high"
+            decoding="async"
+          />
+          <figcaption class="hero-art-caption">Find your next favourite cast</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <MockDataNotice />
+
+    <section class="home-categories section-pad">
+      <div class="site-container">
+        <div class="section-topline">
+          <div>
+            <p class="eyebrow">Start with what you need</p>
+            <h2 class="section-heading">Good days begin with the right gear.</h2>
+            <p class="section-intro">
+              Browse the tackle that helps make every cast count.
+            </p>
+          </div>
+          <a class="text-link" href="/categories">All categories <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="category-grid">
+          {productCategories.map((category, index) => (
+            <CategoryCard category={category} index={index + 1} />
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="comparison-section section-pad">
+      <div class="site-container">
+        <div class="section-topline">
+          <div>
+            <p class="eyebrow">Compare before you cast</p>
+            <h2 class="section-heading">One lure. A few ways to shop.</h2>
+            <p class="section-intro">
+              See how product details and example retailer listings come
+              together.
+            </p>
+          </div>
+          <a class="button button-paper" href="/find-tackle">Explore the catalogue <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="comparison-product">
+          <img
+            src={featuredProduct.image}
+            srcset={featuredProduct.imageSrcSet}
+            sizes="(min-width: 800px) 40vw, calc(100vw - 5rem)"
+            alt={featuredProduct.imageAlt}
+            width="860"
+            height="645"
+            loading="lazy"
+            decoding="async"
+          />
+          <div>
+            <p class="product-kicker">Example product</p>
+            <h3>{featuredProduct.name}</h3>
+            <p>{featuredProduct.summary}</p>
+            <p class="mock-on-dark">
+              Lowest sample price: ${getLowestMockPrice(featuredProduct).toFixed(2)} CAD ·
+              unverified mock data
+            </p>
+          </div>
+        </div>
+        <div class="comparison-scroll" tabindex="0" aria-label="Scroll to read the full sample price comparison">
+          <table class="comparison-table">
+            <caption class="sr-only">Illustrative retailer offers for the featured lure</caption>
+            <thead>
+              <tr>
+                <th scope="col">Example retailer</th>
+                <th scope="col">Shopping mode</th>
+                <th scope="col">Sample location</th>
+                <th scope="col">Mock price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {featuredProduct.offers.map((offer) => (
+                <tr>
+                  <td>{offer.retailer}</td>
+                  <td>{offer.mode === "online" ? "Online" : "Independent shop"}</td>
+                  <td>{offer.location}</td>
+                  <td>${offer.priceCad.toFixed(2)} CAD</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="comparison-scroll-note">On small screens, swipe the table to see every comparison column.</p>
+        <p class="mock-on-dark">
+          These sample listings, prices, locations, and shipping details are not live or verified.
+        </p>
+      </div>
+    </section>
+
+    <section class="section-pad">
+      <div class="site-container">
+        <p class="eyebrow">A simpler way to shop</p>
+        <h2 class="section-heading">From the first search to the next trip.</h2>
+        <div class="steps-grid">
+          <article class="step-card">
+            <span class="step-number">01 / SEARCH</span>
+            <h3>Look for your gear</h3>
+            <p>Search by product, category, or how you prefer to shop.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-number">02 / COMPARE</span>
+            <h3>See example listings</h3>
+            <p>Put sample product and retailer details side by side.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-number">03 / GET OUT THERE</span>
+            <h3>Choose your next stop</h3>
+            <p>Discover local shops and online options in one place.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="plain-section">
+      <div class="site-container closing-panel">
+        <div>
+          <p class="eyebrow">For independent tackle shops</p>
+          <h2>Help local anglers find your shop.</h2>
+          <p>Learn about being included in the Figure 8 Finds directory.</p>
+        </div>
+        <a class="button button-forest" href="/for-retailers">Retailer information <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
   </main>
 </Layout>

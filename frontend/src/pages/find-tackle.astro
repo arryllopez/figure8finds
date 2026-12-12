@@ -1,11 +1,108 @@
 ---
+import MockDataNotice from "@/components/catalog/MockDataNotice.astro";
+import ProductCard from "@/components/catalog/ProductCard.astro";
+import PageHeading from "@/components/site/PageHeading.astro";
 import Layout from "@/layouts/Layout.astro";
-import PageHeader from "@/components/elements/PageHeader.astro";
+import { mockProducts, productCategories } from "@/data/mock-data";
 ---
 
-<Layout title="Find Tackle" description="Find tackle">
-  <PageHeader title="Find Tackle" description="Coming soon." />
-  <section class="site-container py-16 md:py-24">
-    <p class="text-neutral-600 dark:text-neutral-400">This page is under construction.</p>
-  </section>
+<Layout
+  title="Find fishing tackle"
+  description="Search and compare illustrative fishing gear listings from Canadian retailers and local tackle shops."
+>
+  <main id="main-content">
+    <PageHeading
+      eyebrow="The tackle shelf"
+      title="Find your next piece of gear."
+      description="Search a small sample catalogue, then compare the example listings that fit your trip."
+    />
+
+    <section class="site-container plain-section" aria-label="Fishing gear catalogue">
+      <MockDataNotice />
+      <form class="filter-grid" id="catalog-filters" role="search">
+        <div class="filter-field filter-query">
+          <label for="filter-query">Search gear</label>
+          <input id="filter-query" name="q" type="search" placeholder="Rod, reel, lure..." autocomplete="off" />
+        </div>
+        <div class="filter-field">
+          <label for="filter-category">Category</label>
+          <select id="filter-category" name="category">
+            <option value="">All categories</option>
+            {productCategories.map((category) => (
+              <option value={category.slug}>{category.name}</option>
+            ))}
+          </select>
+        </div>
+        <div class="filter-field filter-radius">
+          <label for="filter-radius">Sample radius</label>
+          <select id="filter-radius" name="radius">
+            <option value="10">10 km</option>
+            <option value="25">25 km</option>
+            <option value="50">50 km</option>
+            <option value="100">100 km</option>
+            <option value="250">250 km</option>
+          </select>
+          <small>Distances are illustrative, not calculated.</small>
+        </div>
+        <div class="filter-field filter-mode">
+          <label for="filter-mode">Shopping mode</label>
+          <select id="filter-mode" name="mode">
+            <option value="everywhere">Online and nearby</option>
+            <option value="online">Online shops</option>
+            <option value="nearby">Local shops (sample)</option>
+          </select>
+        </div>
+        <div class="filter-field filter-location">
+          <label for="filter-location">City or region</label>
+          <input id="filter-location" name="location" type="search" placeholder="e.g. Winnipeg" autocomplete="off" />
+          <small>Matches sample retailer locations only.</small>
+        </div>
+        <div class="filter-field filter-sort">
+          <label for="filter-sort">Sort by</label>
+          <select id="filter-sort" name="sort">
+            <option value="featured">Featured</option>
+            <option value="price-low">Sample price: low to high</option>
+            <option value="price-high">Sample price: high to low</option>
+            <option value="name">Name</option>
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button class="button button-forest" type="submit">Apply filters</button>
+          <button class="button button-outline" id="clear-filters" type="button">Clear</button>
+        </div>
+      </form>
+
+      <div class="results-meta">
+        <p id="results-count" aria-live="polite">
+          Showing {mockProducts.length} example products
+        </p>
+        <p>All sample prices are in CAD.</p>
+      </div>
+
+      <div class="product-grid" id="product-grid">
+        {mockProducts.map((product) => <ProductCard product={product} />)}
+      </div>
+
+      <section class="empty-state" id="empty-state" hidden>
+        <p class="eyebrow">No sample matches</p>
+        <h2>Try a different search.</h2>
+        <p>There may be a match when the filters are cleared or broadened.</p>
+        <button class="button button-forest" id="empty-clear" type="button">Show all example gear</button>
+      </section>
+
+      <section class="compare-panel" id="compare-panel" aria-labelledby="compare-title" hidden>
+        <h2 id="compare-title">Your local comparison</h2>
+        <p class="search-note">
+          Saved in this page only. These sample prices are not verified offers.
+        </p>
+        <ul class="compare-list" id="compare-list"></ul>
+        <p class="status-message" id="compare-status" aria-live="polite"></p>
+        <button class="button button-outline" id="clear-comparison" type="button">Clear comparison</button>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    import "@/scripts/catalog";
+  </script>
 </Layout>

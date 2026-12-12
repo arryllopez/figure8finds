@@ -1,11 +1,46 @@
 ---
+import MockDataNotice from "@/components/catalog/MockDataNotice.astro";
+import PageHeading from "@/components/site/PageHeading.astro";
 import Layout from "@/layouts/Layout.astro";
-import PageHeader from "@/components/elements/PageHeader.astro";
+import { getCategoryName, mockRetailers } from "@/data/mock-data";
 ---
 
-<Layout title="Retailers" description="Retailers">
-  <PageHeader title="Retailers" description="Coming soon." />
-  <section class="site-container py-16 md:py-24">
-    <p class="text-neutral-600 dark:text-neutral-400">This page is under construction.</p>
-  </section>
+<Layout
+  title="Retailer directory"
+  description="Explore illustrative online retailer and local tackle shop entries in the Figure 8 Finds demo."
+>
+  <main id="main-content">
+    <PageHeading
+      eyebrow="Shop local. Shop online."
+      title="Retailers in the demo catalogue."
+      description="Discover how a retailer directory could help anglers find their next tackle stop."
+    />
+    <section class="site-container plain-section">
+      <MockDataNotice />
+      <div class="retailer-grid" style="margin-top: 1.25rem">
+        {mockRetailers.map((retailer) => (
+          <article class="retailer-card">
+            <p class="retailer-location">{retailer.location}</p>
+            <h2>{retailer.name}</h2>
+            <p>{retailer.description}</p>
+            <p>
+              <strong>Sample shopping modes:</strong>{" "}
+              {retailer.modes.join(" and ")}
+            </p>
+            <p>
+              <strong>Example categories:</strong>{" "}
+              {retailer.categories.map(getCategoryName).join(", ")}
+            </p>
+          </article>
+        ))}
+      </div>
+      <div class="content-panel" style="margin-top: 2rem">
+        <p class="eyebrow">A note for anglers</p>
+        <p>
+          These directory entries are local examples, not verified business
+          listings. Figure 8 Finds is not connected to these sample retailers.
+        </p>
+      </div>
+    </section>
+  </main>
 </Layout>

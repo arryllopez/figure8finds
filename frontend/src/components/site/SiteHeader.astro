@@ -1,0 +1,79 @@
+---
+const links = [
+  { href: "/", label: "Home" },
+  { href: "/categories", label: "Categories" },
+  { href: "/retailers", label: "Retailers" },
+  { href: "/about", label: "About" },
+];
+const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
+
+const isCurrentLink = (href: string) => {
+  const linkPath = href.replace(/\/$/, "") || "/";
+  return (
+    currentPath === linkPath ||
+    (linkPath !== "/" && currentPath.startsWith(`${linkPath}/`))
+  );
+};
+---
+
+<header class="site-header">
+  <div class="site-container header-inner">
+    <a class="brand-lockup" href="/" aria-label="Figure 8 Finds home">
+      <img
+        class="brand-mark"
+        src="/assets/logo.webp"
+        width="240"
+        height="99"
+        alt="Figure 8 Finds"
+      />
+    </a>
+
+    <nav class="desktop-nav" aria-label="Primary navigation">
+      {links.map((link) => (
+        <a
+          href={link.href}
+          aria-current={isCurrentLink(link.href) ? "page" : undefined}
+          class:list={["nav-link", { "nav-link-current": isCurrentLink(link.href) }]}
+        >
+          {link.label}
+        </a>
+      ))}
+      <a
+        class="button button-small button-forest nav-join"
+        href="/find-tackle"
+        aria-current={isCurrentLink("/find-tackle") ? "page" : undefined}
+      >
+        Browse gear
+      </a>
+    </nav>
+
+    <details class="nav-disclosure">
+      <summary class="nav-toggle">
+        <span>Menu</span>
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
+          <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </svg>
+      </summary>
+      <nav class="mobile-nav" aria-label="Mobile navigation">
+        {links.map((link) => {
+          return (
+            <a
+              href={link.href}
+              aria-current={isCurrentLink(link.href) ? "page" : undefined}
+              class:list={["nav-link", { "nav-link-current": isCurrentLink(link.href) }]}
+            >
+              {link.label}
+            </a>
+          );
+        })}
+        <a
+          class="button button-small button-forest nav-join"
+          href="/find-tackle"
+          aria-current={isCurrentLink("/find-tackle") ? "page" : undefined}
+        >
+          Browse gear
+        </a>
+      </nav>
+    </details>
+  </div>
+</header>

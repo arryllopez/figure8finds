@@ -1,0 +1,66 @@
+# Java / Maven
+backend/target/
+backend/.classpath
+backend/.project
+backend/.settings/
+backend/.factorypath
+
+# Java compiled files
+*.class
+*.jar
+*.war
+*.ear
+
+#spring config
+*.properties
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+
+# Logs
+*.log
+logs/
+
+# Environment variables / secrets
+.env
+.env.*
+!.env.example
+application-local.yml
+application-local.properties
+
+# OS generated files
+.DS_Store
+Thumbs.db
+*~
+
+# Node / Astro (future frontend)
+frontend/node_modules/
+frontend/dist/
+frontend/.astro/
+frontend/.env
+frontend/.env.*
+
+# Build outputs
+build/
+out/
+backend/mvnw
+backend/mvnw.cmd
+backend/pom.xml
+
+# image files
+*.webp
+*.jpg
+/frontend/public/assets/
+.agents/skills/doc-and-modernize/SKILL.md
+.agents/skills/doc-and-modernize/references/copilot-instructions.template.md
+.agents/skills/doc-and-modernize/references/migration-hazards.md
+.agents/skills/premium-frontend-ui/SKILL.md
+frontend/.github/copilot-instructions.md
+frontend/.github/skills/frontend/SKILL.md
+.agents/copilot-instructions.md
+.agents/skills/frontend/SKILL.md
+.agents/skills/web-design-reviewer/SKILL.md
+.agents/skills/web-design-reviewer/references/framework-fixes.md
+.agents/skills/web-design-reviewer/references/visual-checklist.md

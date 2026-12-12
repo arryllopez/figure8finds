@@ -1,14 +1,30 @@
 ---
 import Layout from "@/layouts/Layout.astro";
-import PageHeader from "@/components/elements/PageHeader.astro";
+import PageHeading from "@/components/site/PageHeading.astro";
 ---
 
-<Layout title="Terms of Service | Figure 8 Finds" description="Terms of service for Figure 8 Finds.">
-  <main class="bg-[#FAF8F2] pt-20 dark:bg-bg-primary-dark">
-    <PageHeader title="Terms of Service" description="Terms for using Figure 8 Finds." />
-    <section class="site-container pb-20">
-      <div class="mx-auto max-w-3xl rounded-2xl border border-[#E6E2D9] bg-white p-8 text-[#4F5A52] dark:border-neutral-700 dark:bg-bg-secondary-dark dark:text-neutral-300">
-        <p>This is a placeholder terms of service page. Replace with your finalized terms before launch.</p>
+<Layout title="Terms of service" description="Terms of service draft for Figure 8 Finds.">
+  <main id="main-content">
+    <PageHeading
+      eyebrow="Legal"
+      title="Terms of service"
+      description="A draft page for future reviewed terms."
+    />
+    <section class="site-container plain-section">
+      <div class="content-panel legal-copy">
+        <p class="draft-notice">
+          Draft content: these are not finalized terms and should be reviewed
+          before launch.
+        </p>
+        <p>
+          Figure 8 Finds is shown here as a frontend demonstration. Product
+          details, retailer listings, prices, and availability are illustrative
+          mock data and should not be used to make purchase decisions.
+        </p>
+        <p>
+          Replace this page with reviewed terms for the actual service before
+          inviting visitors to use it.
+        </p>
       </div>
     </section>
   </main>

@@ -1,11 +1,26 @@
 ---
+import CategoryCard from "@/components/catalog/CategoryCard.astro";
+import PageHeading from "@/components/site/PageHeading.astro";
 import Layout from "@/layouts/Layout.astro";
-import PageHeader from "@/components/elements/PageHeader.astro";
+import { productCategories } from "@/data/mock-data";
 ---
 
-<Layout title="Categories" description="Categories">
-  <PageHeader title="Categories" description="Coming soon." />
-  <section class="site-container py-16 md:py-24">
-    <p class="text-neutral-600 dark:text-neutral-400">This page is under construction.</p>
-  </section>
+<Layout
+  title="Fishing gear categories"
+  description="Browse fishing rods, reels, lures, tackle, and clothing in the Figure 8 Finds demo catalogue."
+>
+  <main id="main-content">
+    <PageHeading
+      eyebrow="Browse the tackle box"
+      title="Find your kind of gear."
+      description="Pick a category to see its illustrative products and sample listings."
+    />
+    <section class="site-container plain-section" aria-label="Fishing gear categories">
+      <div class="category-grid">
+        {productCategories.map((category, index) => (
+          <CategoryCard category={category} index={index + 1} />
+        ))}
+      </div>
+    </section>
+  </main>
 </Layout>

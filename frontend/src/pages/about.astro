@@ -1,11 +1,35 @@
 ---
 import Layout from "@/layouts/Layout.astro";
-import PageHeader from "@/components/elements/PageHeader.astro";
+import PageHeading from "@/components/site/PageHeading.astro";
 ---
 
-<Layout title="About" description="About">
-  <PageHeader title="About" description="Coming soon." />
-  <section class="site-container py-16 md:py-24">
-    <p class="text-neutral-600 dark:text-neutral-400">This page is under construction.</p>
-  </section>
+<Layout
+  title="About Figure 8 Finds"
+  description="Learn about the Figure 8 Finds idea: a practical way for Canadian anglers to compare fishing gear listings."
+>
+  <main id="main-content">
+    <PageHeading
+      eyebrow="About Figure 8 Finds"
+      title="More time fishing. Less time hunting for gear."
+      description="A Canadian fishing gear discovery concept built around a familiar question: where can I find the gear I need?"
+    />
+    <section class="site-container plain-section">
+      <div class="content-panel">
+        <p>
+          Figure 8 Finds brings together the idea of searching fishing gear,
+          comparing retailer listings, and finding independent tackle shops.
+          The goal is to make the path from “I need this for my next trip” to
+          “here are a few places to look” feel clear and useful.
+        </p>
+        <p>
+          This frontend is a standalone demonstration. Its catalogue, retailer
+          details, sample prices, and local distances are mock data, not a live
+          shopping service.
+        </p>
+        <p>
+          Have a question or suggestion? <a href="/contact">Get in touch</a>.
+        </p>
+      </div>
+    </section>
+  </main>
 </Layout>
