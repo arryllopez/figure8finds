@@ -6,13 +6,13 @@ import java.math.BigDecimal;
 // Length & power create variants of a rod model
 // Baitcasting & spinning, sizes and gear ratios create variants of a reel model
 public record PriceSummary(
-        String variantId,
-        String variantTitle,
-        BigDecimal productPrice,
-        BigDecimal originalPrice,
-        BigDecimal salePrice,
-        BigDecimal savings) {
-}
+        String variantId, // id assigned to different variations of a rod/reel model by SAIL
+        String variantTitle, // title of the variant, spec wise
+        BigDecimal productPrice, // price if not on sale
+        BigDecimal originalPrice,  
+        BigDecimal salePrice, 
+        BigDecimal savings) 
+{}
 
 
 
