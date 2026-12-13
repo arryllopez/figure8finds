@@ -5,7 +5,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.TreeSet;
 
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -17,10 +16,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import com.figure8.figure8finds.ingestion.scraper.RetailerScraper;
+import com.figure8.figure8finds.ingestion.scraper.dataModels.PriceSummary;
 
 @Component
-public class SailScraper implements RetailerScraper {
+public class SailScraper {
     private static final String BASE_URL = "https://www.sail.ca/en-ca/collections/";
     private static final String BASE_SITE_URL = "https://www.sail.ca";
     private static final int API_PAGE_SIZE = 25; // 25 items per page loaded via api
@@ -62,16 +61,7 @@ public class SailScraper implements RetailerScraper {
         String url = BASE_URL + "clothing";
         scrapeCategory(url);
     }
-
-    @Override
-    public void scrape(String categoryUrl) {
-        if (categoryUrl == null || !categoryUrl.startsWith(BASE_URL)) {
-            throw new IllegalArgumentException("Expected a SAIL collection URL: " + categoryUrl);
-        }
-        scrapeCategory(categoryUrl);
-    }
-
-    private availabilitySpecs scrapeAvailability(String url) {
+    private AvailabilitySpecs scrapeAvailability(String url) {
         Document page;
         try {
             page = Jsoup.connect(url)
@@ -107,10 +97,12 @@ public class SailScraper implements RetailerScraper {
             storeSpecificAvailability.put(storeName, statuses.get(1).text().trim());
         }
 
-        return new availabilitySpecs(storeSpecificAvailability, pickupAvailability, onlineDelivery);
+        return new AvailabilitySpecs(storeSpecificAvailability, pickupAvailability, onlineDelivery);
     }
 
-    // Main scrape method which invokes the scraping of cateo
+    /**
+     * Scrapes up to the configured number of pages from a SAIL collection.
+     */
     private void scrapeCategory(String url) {
         for (int page = 1; page <= MAX_CATEGORY_PAGES; page++) {
             String productsUrl = url + "/products.json?limit=" + API_PAGE_SIZE + "&page=" + page;
@@ -124,6 +116,12 @@ public class SailScraper implements RetailerScraper {
         }
     }
 
+    /**
+     * Fetches the products from the given URL.
+     *
+     * @param url The SAIL collection API URL for one page.
+     * @return The JSON node containing the products.
+     */
     private JsonNode fetchProducts(String url) {
         String responseBody;
         try {
@@ -154,14 +152,17 @@ public class SailScraper implements RetailerScraper {
         String productName = requiredText(product, "title");
         String handle = requiredText(product, "handle");
         String productUrl = BASE_SITE_URL + "/en-ca/products/" + handle;
-        PriceSummary prices = summarizePrices(product, productName);
-        if (!isAvailable(prices.productPrice()) && !isAvailable(prices.salePrice())) {
-            System.err.println("No prices found for product: " + productName);
+        JsonNode variants = product.path("variants");
+        if (!variants.isArray() || variants.isEmpty()) {
+            throw new IllegalStateException("SAIL product has no variants: " + productName);
         }
 
-        availabilitySpecs availability = scrapeAvailability(productUrl);
-        formatDetails(productName, prices.productPrice(), prices.originalPrice(), prices.salePrice(),
-                prices.savings(), productUrl, availability);
+        for (JsonNode variant : variants) {
+            PriceSummary prices = summarizePrice(variant, productName);
+            String variantUrl = productUrl + "?variant=" + prices.variantId();
+            AvailabilitySpecs availability = scrapeAvailability(variantUrl);
+            formatDetails(productName, prices, variantUrl, availability);
+        }
     }
 
     private String requiredText(JsonNode node, String field) {
@@ -172,44 +173,28 @@ public class SailScraper implements RetailerScraper {
         return value;
     }
 
-    private PriceSummary summarizePrices(JsonNode product, String productName) {
-        JsonNode variants = product.path("variants");
-        if (!variants.isArray()) {
-            throw new IllegalStateException("SAIL product has no variants array: " + productName);
+    private PriceSummary summarizePrice(JsonNode variant, String productName) {
+        String variantId = requiredText(variant, "id");
+        String variantTitle = requiredText(variant, "title");
+        BigDecimal price = readPrice(variant.path("price"), productName, variantTitle);
+        if (price != null && price.signum() < 0) {
+            throw new IllegalStateException("Negative SAIL price for product: " + productName);
         }
 
-        TreeSet<BigDecimal> productPrices = new TreeSet<>();
-        TreeSet<BigDecimal> salePrices = new TreeSet<>();
-        TreeSet<BigDecimal> originalPrices = new TreeSet<>();
-        TreeSet<BigDecimal> savings = new TreeSet<>();
-
-        for (JsonNode variant : variants) {
-            String variantName = variant.path("title").asText("unknown");
-            BigDecimal price = readPrice(variant.path("price"), productName, variantName);
-            if (price == null || price.signum() == 0) {
-                continue;
-            }
-            if (price.signum() < 0) {
-                throw new IllegalStateException("Negative SAIL price for product: " + productName);
-            }
-            productPrices.add(price);
-
-            BigDecimal compareAtPrice = readPrice(variant.path("compare_at_price"), productName, variantName);
-            if (compareAtPrice != null && compareAtPrice.compareTo(price) > 0) {
-                salePrices.add(price);
-                originalPrices.add(compareAtPrice);
-                savings.add(compareAtPrice.subtract(price));
-            }
+        BigDecimal compareAtPrice = readPrice(variant.path("compare_at_price"), productName, variantTitle);
+        if (price == null || price.signum() == 0) {
+            return new PriceSummary(variantId, variantTitle, null, null, null, null);
         }
-
-        if (!salePrices.isEmpty()) {
+        if (compareAtPrice != null && compareAtPrice.compareTo(price) > 0) {
             return new PriceSummary(
-                    formatPriceRange(salePrices),
-                    formatPriceRange(originalPrices),
-                    formatPriceRange(salePrices),
-                    formatPriceRange(savings));
+                    variantId,
+                    variantTitle,
+                    price,
+                    compareAtPrice,
+                    price,
+                    compareAtPrice.subtract(price));
         }
-        return new PriceSummary(formatPriceRange(productPrices), "Unavailable", "Unavailable", "Unavailable");
+        return new PriceSummary(variantId, variantTitle, price, null, null, null);
     }
 
     private BigDecimal readPrice(JsonNode value, String productName, String variantName) {
@@ -224,55 +209,48 @@ public class SailScraper implements RetailerScraper {
         }
     }
 
-    private String formatPriceRange(TreeSet<BigDecimal> prices) {
-        if (prices.isEmpty()) {
-            return "Unavailable";
-        }
-        String minimum = formatPrice(prices.first());
-        if (prices.size() == 1) {
-            return minimum;
-        }
-        return minimum + " - " + formatPrice(prices.last());
-    }
-
     private String formatPrice(BigDecimal price) {
-        return "$" + price.setScale(2, RoundingMode.HALF_UP).toPlainString();
+        return price == null ? "Unavailable" : "$" + price.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
-    private void formatDetails(String productName, String productPrice, String originalPrice, String salePrice,
-            String savings, String productUrl, availabilitySpecs availability) {
-        boolean onSale = isAvailable(originalPrice) && isAvailable(salePrice);
+    /**
+     * Formats the details of a product.
+     *
+     * @param productName The name of the product.
+     * @param prices The price summary for one product variant.
+     * @param productUrl The URL of the product.
+     * @param availability The availability information of the product.
+     */
+    private void formatDetails(String productName, PriceSummary prices, String productUrl,
+            AvailabilitySpecs availability) {
+        boolean onSale = prices.originalPrice() != null && prices.salePrice() != null;
         StringBuilder output = new StringBuilder()
-                .append("Product Name: ").append(productName).append(System.lineSeparator());
+                .append("Product Name: ").append(productName).append(System.lineSeparator())
+                .append("Variant: ").append(prices.variantTitle()).append(System.lineSeparator());
 
         if (onSale) {
-            output.append("Original Price: ").append(originalPrice).append(System.lineSeparator())
-                    .append("Sale Price: ").append(salePrice).append(System.lineSeparator())
-                    .append("Savings: ").append(savings).append(System.lineSeparator());
+            output.append("Original Price: ").append(formatPrice(prices.originalPrice())).append(System.lineSeparator())
+                    .append("Sale Price: ").append(formatPrice(prices.salePrice())).append(System.lineSeparator())
+                    .append("Savings: ").append(formatPrice(prices.savings())).append(System.lineSeparator());
         } else {
-            output.append("Price: ").append(productPrice).append(System.lineSeparator())
-                    .append("Status: Not on sale").append(System.lineSeparator());
+            output.append("Price: ").append(formatPrice(prices.productPrice())).append(System.lineSeparator())
+                    .append("Status: ")
+                    .append(prices.productPrice() == null ? "Price unavailable" : "Not on sale")
+                    .append(System.lineSeparator());
         }
 
         output.append("Online delivery: ")
-                .append(availability.isOnlineDelivery() ? "Available" : "Unavailable")
+                .append(availability.onlineDelivery() ? "Available" : "Unavailable")
                 .append(System.lineSeparator())
                 .append("Pickup availability by store:").append(System.lineSeparator());
-        availability.getPickupAvailability().forEach((store, status) -> output
+        availability.pickupAvailability().forEach((store, status) -> output
                 .append("  ").append(store).append(": ").append(status).append(System.lineSeparator()));
         output.append("In-store availability by store:").append(System.lineSeparator());
-        availability.getStoreSpecificAvailability().forEach((store, status) -> output
+        availability.storeSpecificAvailability().forEach((store, status) -> output
                 .append("  ").append(store).append(": ").append(status).append(System.lineSeparator()));
         output.append("Product URL: ").append(productUrl).append(System.lineSeparator())
                 .append("---------------------------");
         System.out.println(output);
-    }
-
-    private record PriceSummary(String productPrice, String originalPrice, String salePrice, String savings) {
-    }
-
-    private boolean isAvailable(String price) {
-        return price != null && !price.isBlank() && !price.equalsIgnoreCase("Unavailable");
     }
 
     public static void main(String[] args) {
