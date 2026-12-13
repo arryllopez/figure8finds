@@ -3,12 +3,14 @@ package com.figure8.figure8finds.ingestion.scraper.sail;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.TreeSet;
 import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.TreeSet;
 
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.jsoup.select.Elements;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -21,8 +23,8 @@ import com.figure8.figure8finds.ingestion.scraper.RetailerScraper;
 public class SailScraper implements RetailerScraper {
     private static final String BASE_URL = "https://www.sail.ca/en-ca/collections/";
     private static final String BASE_SITE_URL = "https://www.sail.ca";
-    private static final int API_PAGE_SIZE = 25;
-    private static final int MAX_CATEGORY_PAGES = 10;
+    private static final int API_PAGE_SIZE = 25; // 25 items per page loaded via api
+    private static final int MAX_CATEGORY_PAGES = 10; // 10 pages load on the site on default
     private static final int REQUEST_TIMEOUT_MILLIS = 60_000;
     private static final String USER_AGENT = "Mozilla/5.0";
 
@@ -88,15 +90,15 @@ public class SailScraper implements RetailerScraper {
         }
         boolean onlineDelivery = deliveryStatus.text().trim().equalsIgnoreCase("Available");
 
-        var storeSpecificAvailability = new java.util.LinkedHashMap<String, String>();
-        var pickupAvailability = new java.util.LinkedHashMap<String, String>();
-        var locations = page.select(".pickup-location__wrapper");
+        Map<String, String> storeSpecificAvailability = new LinkedHashMap<>();
+        Map<String, String> pickupAvailability = new LinkedHashMap<>();
+        Elements locations = page.select(".pickup-location__wrapper");
         if (locations.isEmpty()) {
             throw new IllegalStateException("Store availability was not found for " + url);
         }
         for (Element location : locations) {
             String storeName = location.attr("data-location-name").trim();
-            var statuses = location.select(".location__availability-wrapper");
+            Elements statuses = location.select(".location__availability-wrapper");
             if (storeName.isEmpty() || statuses.size() < 2) {
                 throw new IllegalStateException("Incomplete availability data for a store at " + url);
             }
@@ -108,6 +110,7 @@ public class SailScraper implements RetailerScraper {
         return new availabilitySpecs(storeSpecificAvailability, pickupAvailability, onlineDelivery);
     }
 
+    // Main scrape method which invokes the scraping of cateo
     private void scrapeCategory(String url) {
         for (int page = 1; page <= MAX_CATEGORY_PAGES; page++) {
             String productsUrl = url + "/products.json?limit=" + API_PAGE_SIZE + "&page=" + page;
