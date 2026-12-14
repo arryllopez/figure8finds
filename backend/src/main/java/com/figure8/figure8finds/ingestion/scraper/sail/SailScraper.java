@@ -6,6 +6,7 @@ import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.jsoup.Connection;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -15,8 +16,9 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 import com.figure8.figure8finds.ingestion.scraper.dataModels.PriceSummary;
+
+
 
 @Component
 public class SailScraper {
@@ -25,14 +27,16 @@ public class SailScraper {
     private static final int API_PAGE_SIZE = 25; // 25 items per page loaded via api
     private static final int MAX_CATEGORY_PAGES = 10; // 10 pages load on the site on default
     private static final int REQUEST_TIMEOUT_MILLIS = 60_000;
-    private static final String USER_AGENT = "Mozilla/5.0";
+    private static final long MIN_REQUEST_INTERVAL_MILLIS = 2_000;
+    private static final String USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/15.1 Safari/605.1.15";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private long lastRequestStartedAtMillis;
 
     public void scrape() {
         scrapeSailFishingRods();
-        scrapeSailFishingReels();
-        // scrapeSailFishingLures();
+        // scrapeSailFishingReels();
+         //scrapeSailFishingLures();
         // scrapeSailFishingAccessories();
         // scrapeSailClothing();
     }
@@ -64,11 +68,20 @@ public class SailScraper {
     private AvailabilitySpecs scrapeAvailability(String url) {
         Document page;
         try {
-            page = Jsoup.connect(url)
+            waitForRequestInterval();
+            Connection.Response httpResponse = Jsoup.connect(url)
                     .userAgent(USER_AGENT)
+                    .ignoreHttpErrors(true)
                     .timeout(REQUEST_TIMEOUT_MILLIS)
                     .maxBodySize(0)
-                    .get();
+                    .execute();
+            printResponseHeaders("SAIL availability", url, httpResponse);
+            if (httpResponse.statusCode() < 200 || httpResponse.statusCode() >= 300) {
+                throw new IllegalStateException(
+                        "Failed to fetch SAIL product availability from " + url + ": HTTP "
+                                + httpResponse.statusCode());
+            }
+            page = httpResponse.parse();
         } catch (IOException e) {
             throw new IllegalStateException("Failed to fetch SAIL product availability from " + url, e);
         }
@@ -123,29 +136,59 @@ public class SailScraper {
      * @return The JSON node containing the products.
      */
     private JsonNode fetchProducts(String url) {
-        String responseBody;
+        Connection.Response httpResponse;
         try {
-            responseBody = Jsoup.connect(url)
+            waitForRequestInterval();
+            httpResponse = Jsoup.connect(url)
                     .userAgent(USER_AGENT)
                     .ignoreContentType(true)
+                    .ignoreHttpErrors(true)
                     .timeout(REQUEST_TIMEOUT_MILLIS)
                     .maxBodySize(0)
-                    .execute()
-                    .body();
+                    .execute();
         } catch (IOException e) {
             throw new IllegalStateException("Failed to fetch SAIL products from " + url, e);
         }
 
-        JsonNode response;
+        printResponseHeaders("SAIL products", url, httpResponse);
+        if (httpResponse.statusCode() < 200 || httpResponse.statusCode() >= 300) {
+            throw new IllegalStateException(
+                    "Failed to fetch SAIL products from " + url + ": HTTP " + httpResponse.statusCode());
+        }
+
+        JsonNode responseJson;
         try {
-            response = objectMapper.readTree(responseBody);
+            responseJson = objectMapper.readTree(httpResponse.body());
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Failed to parse SAIL product response from " + url, e);
         }
-        if (response == null || !response.path("products").isArray()) {
+        if (responseJson == null || !responseJson.path("products").isArray()) {
             throw new IllegalStateException("SAIL product response did not contain a products array: " + url);
         }
-        return response.path("products");
+        return responseJson.path("products");
+    }
+
+    private synchronized void waitForRequestInterval() {
+        long waitMillis = MIN_REQUEST_INTERVAL_MILLIS
+                - (System.currentTimeMillis() - lastRequestStartedAtMillis);
+        if (lastRequestStartedAtMillis != 0 && waitMillis > 0) {
+            try {
+                Thread.sleep(waitMillis);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while waiting before the next SAIL request", e);
+            }
+        }
+        lastRequestStartedAtMillis = System.currentTimeMillis();
+    }
+
+    private void printResponseHeaders(String requestType, String url, Connection.Response response) {
+        System.out.println(requestType + " response: HTTP " + response.statusCode() + " for " + url);
+        response.headers().forEach((name, value) -> {
+            if (!name.equalsIgnoreCase("Set-Cookie") && !name.equalsIgnoreCase("Set-Cookie2")) {
+                System.out.println(name + ": " + value);
+            }
+        });
     }
 
     private void scrapeProduct(JsonNode product) {
