@@ -1,6 +1,6 @@
 # Figure8Finds Go backend
 
-The backend is a Go command-line scraper. It currently crawls the SAIL fishing rods collection by default, reading product cards from the browser-rendered collection page and returning product prices and online, pickup, and store availability. SAIL collection categories can also be selected through the scraper package. The generic Playwright fetcher remains available to other retailers that require browser-rendered pages.
+The backend is a Go command-line scraper. It crawls SAIL fishing rods and Bass Pro fishing rods, using Playwright-rendered pages to extract product names, prices, URLs, and images; SAIL also includes online, pickup, and store availability. SAIL collection categories can also be selected through the scraper package.
 
 ## Requirements
 
@@ -25,4 +25,4 @@ Install the Playwright browser used by the SAIL scraper:
 go run github.com/mxschmitt/playwright-go/cmd/playwright@v0.6401.0 install chromium
 ```
 
-The scraper uses Playwright for product-card and availability pages, enforces a two-second minimum interval between SAIL page navigations, and reads at most ten collection pages.
+The SAIL scraper enforces a two-second minimum interval between page navigations and reads at most ten collection pages. The Bass Pro scraper requests up to 108 results from its fishing-rods listing.
