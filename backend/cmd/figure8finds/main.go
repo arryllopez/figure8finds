@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	products, err := sail.New(nil).Scrape(context.Background())
+	products, err := sail.New().Scrape(context.Background())
 	if err != nil {
 		log.Fatal(err)
 	}

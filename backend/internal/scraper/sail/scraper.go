@@ -3,26 +3,41 @@ package sail
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"math/big"
-	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	rendered "github.com/arryllopez/figure8finds/backend/internal/scraper/playwright"
 	"golang.org/x/net/html"
 )
 
 const (
-	apiPageSize        = 25
-	maxCategoryPages   = 10
-	requestTimeout     = 60 * time.Second
+	maxCategoryPages    = 10
+	productCardSelector = "#ResultsList a.ss__product-card-custom"
+	deliverySelector    = ".pickup-availability__column-shipping"
+	storeSelector       = ".pickup-location__wrapper"
+	productCardDataJS   = `() => JSON.stringify(Array.from(document.querySelectorAll("#ResultsList a.ss__product-card-custom")).map(card => {
+		const text = selector => card.querySelector(selector)?.textContent?.trim() ?? "";
+		const variant = card.querySelector(".ss__swatch.active img[title]");
+		return {
+			name: card.querySelector(".ss__product-name")?.textContent?.trim() ?? "",
+			url: card.href || card.querySelector(".ss__product-card-link")?.href || "",
+			variantTitle: variant?.title ?? "",
+			price: text(".ss__price"),
+			salePrice: text(".ss__price--sale"),
+			originalPrice: text(".ss__price--compare, .ss__price--regular, .ss__price--was")
+		};
+	}))`
 	minRequestInterval = 2 * time.Second
-	userAgent          = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/15.1 Safari/605.1.15"
 )
+
+var displayPricePattern = regexp.MustCompile(`\d[\d,]*(?:\.\d{1,2})?`)
 
 type Category string
 
@@ -43,27 +58,24 @@ var categories = []Category{
 }
 
 type Scraper struct {
-	client      *http.Client
 	baseURL     string
 	baseSiteURL string
 	minInterval time.Duration
 	lastStarted time.Time
 	requestMu   sync.Mutex
+	newSession  func() (rendered.PageSession, error)
 }
 
-func New(client *http.Client) *Scraper {
-	if client == nil {
-		client = &http.Client{Timeout: requestTimeout}
-	}
-	return newScraper(client, minRequestInterval)
+func New() *Scraper {
+	return newScraper(minRequestInterval)
 }
 
-func newScraper(client *http.Client, interval time.Duration) *Scraper {
+func newScraper(interval time.Duration) *Scraper {
 	return &Scraper{
-		client:      client,
 		baseURL:     "https://www.sail.ca/en-ca/collections/",
 		baseSiteURL: "https://www.sail.ca",
 		minInterval: interval,
+		newSession:  rendered.NewSession,
 	}
 }
 
@@ -71,24 +83,48 @@ func (s *Scraper) Scrape(ctx context.Context) ([]Product, error) {
 	return s.ScrapeCategory(ctx, string(FishingRods))
 }
 
-func (s *Scraper) ScrapeCategory(ctx context.Context, category string) ([]Product, error) {
+func (s *Scraper) ScrapeCategory(ctx context.Context, category string) (products []Product, err error) {
 	if !isSupportedCategory(Category(category)) {
 		return nil, fmt.Errorf("unsupported SAIL category %q", category)
 	}
+	session, err := s.newSession()
+	if err != nil {
+		return nil, fmt.Errorf("start SAIL Playwright session: %w", err)
+	}
+	defer func() {
+		if closeErr := session.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("close SAIL Playwright session: %w", closeErr))
+		}
+	}()
+
 	collectionURL := s.baseURL + category
-	var products []Product
 	for page := 1; page <= maxCategoryPages; page++ {
-		productsURL := collectionURL + "/products.json?limit=" +
-			strconv.Itoa(apiPageSize) + "&page=" + strconv.Itoa(page)
-		items, err := s.fetchProducts(ctx, productsURL)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if err := s.waitForRequestInterval(ctx); err != nil {
+			return nil, err
+		}
+		productsURL, err := collectionPageURL(collectionURL, page)
 		if err != nil {
 			return nil, err
+		}
+		if err := session.NavigateAndWait(productsURL, productCardSelector); err != nil {
+			return nil, fmt.Errorf("fetch SAIL collection page %d from %s: %w", page, productsURL, err)
+		}
+		renderedCards, err := session.Evaluate(productCardDataJS)
+		if err != nil {
+			return nil, fmt.Errorf("read SAIL product cards from %s: %w", productsURL, err)
+		}
+		items, err := parseRenderedProductCards(renderedCards, s.baseSiteURL)
+		if err != nil {
+			return nil, fmt.Errorf("parse SAIL collection page %d from %s: %w", page, productsURL, err)
 		}
 		if len(items) == 0 {
 			break
 		}
 		for _, item := range items {
-			scraped, err := s.scrapeProduct(ctx, item)
+			scraped, err := s.scrapeProduct(ctx, session, item)
 			if err != nil {
 				return nil, err
 			}
@@ -96,6 +132,17 @@ func (s *Scraper) ScrapeCategory(ctx context.Context, category string) ([]Produc
 		}
 	}
 	return products, nil
+}
+
+func collectionPageURL(collectionURL string, page int) (string, error) {
+	parsed, err := url.Parse(collectionURL)
+	if err != nil {
+		return "", fmt.Errorf("parse SAIL collection URL: %w", err)
+	}
+	query := parsed.Query()
+	query.Set("page", strconv.Itoa(page))
+	parsed.RawQuery = query.Encode()
+	return parsed.String(), nil
 }
 
 func isSupportedCategory(category Category) bool {
@@ -107,181 +154,181 @@ func isSupportedCategory(category Category) bool {
 	return false
 }
 
-type productsResponse struct {
-	Products json.RawMessage `json:"products"`
+type productCard struct {
+	Name          string
+	URL           string
+	VariantID     string
+	VariantTitle  string
+	ProductPrice  *big.Rat
+	OriginalPrice *big.Rat
+	SalePrice     *big.Rat
 }
 
-type rawProduct struct {
-	Title    json.RawMessage `json:"title"`
-	Handle   json.RawMessage `json:"handle"`
-	Variants []rawVariant    `json:"variants"`
+type renderedProductCard struct {
+	Name          string `json:"name"`
+	URL           string `json:"url"`
+	VariantTitle  string `json:"variantTitle"`
+	Price         string `json:"price"`
+	SalePrice     string `json:"salePrice"`
+	OriginalPrice string `json:"originalPrice"`
 }
 
-type rawVariant struct {
-	ID             json.RawMessage `json:"id"`
-	Title          json.RawMessage `json:"title"`
-	Price          json.RawMessage `json:"price"`
-	CompareAtPrice json.RawMessage `json:"compare_at_price"`
-}
-
-func (s *Scraper) fetchProducts(ctx context.Context, requestURL string) ([]rawProduct, error) {
-	body, err := s.fetch(ctx, requestURL)
-	if err != nil {
-		return nil, fmt.Errorf("fetch SAIL products from %s: %w", requestURL, err)
+func parseRenderedProductCards(value any, baseSiteURL string) ([]productCard, error) {
+	encoded, ok := value.(string)
+	if !ok {
+		return nil, fmt.Errorf("Playwright returned %T for rendered product cards, want JSON string", value)
 	}
-	var response productsResponse
-	if err := json.Unmarshal(body, &response); err != nil {
-		return nil, fmt.Errorf("parse SAIL product response from %s: %w", requestURL, err)
+	var renderedCards []renderedProductCard
+	if err := json.Unmarshal([]byte(encoded), &renderedCards); err != nil {
+		return nil, fmt.Errorf("decode rendered SAIL product cards: %w", err)
 	}
-	trimmed := strings.TrimSpace(string(response.Products))
-	if len(trimmed) == 0 || trimmed[0] != '[' {
-		return nil, fmt.Errorf("SAIL product response did not contain a products array: %s", requestURL)
-	}
-	var products []rawProduct
-	if err := json.Unmarshal(response.Products, &products); err != nil {
-		return nil, fmt.Errorf("parse SAIL products from %s: %w", requestURL, err)
-	}
-	return products, nil
-}
-
-func (s *Scraper) scrapeProduct(ctx context.Context, product rawProduct) ([]Product, error) {
-	name, err := requiredText(product.Title, "title")
-	if err != nil {
-		return nil, fmt.Errorf("SAIL product: %w", err)
-	}
-	handle, err := requiredText(product.Handle, "handle")
-	if err != nil {
-		return nil, fmt.Errorf("SAIL product %q: %w", name, err)
-	}
-	if len(product.Variants) == 0 {
-		return nil, fmt.Errorf("SAIL product has no variants: %s", name)
-	}
-
-	productURL := s.baseSiteURL + "/en-ca/products/" + url.PathEscape(handle)
-	results := make([]Product, 0, len(product.Variants))
-	for _, variant := range product.Variants {
-		prices, err := summarizePrice(variant, name)
+	cards := make([]productCard, 0, len(renderedCards))
+	for _, renderedCard := range renderedCards {
+		card, err := parseRenderedProductCard(renderedCard, baseSiteURL)
 		if err != nil {
 			return nil, err
 		}
-		variantURL := productURL + "?variant=" + url.QueryEscape(prices.VariantID)
-		availability, err := s.scrapeAvailability(ctx, variantURL)
+		cards = append(cards, card)
+	}
+	return cards, nil
+}
+
+func parseRenderedProductCard(renderedCard renderedProductCard, baseSiteURL string) (productCard, error) {
+	name := strings.TrimSpace(renderedCard.Name)
+	if name == "" {
+		return productCard{}, fmt.Errorf("SAIL product card has no .ss__product-name")
+	}
+	productURL, err := absoluteProductURL(baseSiteURL, renderedCard.URL)
+	if err != nil {
+		return productCard{}, err
+	}
+	card := productCard{
+		Name:         name,
+		URL:          productURL,
+		VariantID:    variantIDFromURL(productURL),
+		VariantTitle: strings.TrimSpace(renderedCard.VariantTitle),
+	}
+	if card.VariantTitle == "" {
+		card.VariantTitle = "Default Title"
+	}
+	if renderedCard.SalePrice != "" {
+		card.SalePrice, err = displayPrice(renderedCard.SalePrice, name)
 		if err != nil {
-			return nil, err
+			return productCard{}, err
 		}
-		results = append(results, Product{
-			Name:         name,
-			Prices:       prices,
-			URL:          variantURL,
-			Availability: availability,
-		})
+		card.ProductPrice = card.SalePrice
+		if renderedCard.OriginalPrice != "" {
+			card.OriginalPrice, err = displayPrice(renderedCard.OriginalPrice, name)
+			if err != nil {
+				return productCard{}, err
+			}
+		}
+	} else {
+		card.ProductPrice, err = displayPrice(renderedCard.Price, name)
+		if err != nil {
+			return productCard{}, err
+		}
 	}
-	return results, nil
+	if card.ProductPrice == nil || card.ProductPrice.Sign() <= 0 {
+		return productCard{}, fmt.Errorf("SAIL product %q has an invalid displayed price", name)
+	}
+	if card.OriginalPrice != nil && card.SalePrice != nil && card.OriginalPrice.Cmp(card.SalePrice) <= 0 {
+		card.OriginalPrice = nil
+	}
+	return card, nil
 }
 
-func requiredText(raw json.RawMessage, field string) (string, error) {
-	value := strings.TrimSpace(jsonText(raw))
-	if value == "" {
-		return "", fmt.Errorf("missing required field: %s", field)
-	}
-	return value, nil
-}
-
-func jsonText(raw json.RawMessage) string {
-	if len(raw) == 0 {
+func variantIDFromURL(productURL string) string {
+	parsed, err := url.Parse(productURL)
+	if err != nil {
 		return ""
 	}
-	var value any
-	decoder := json.NewDecoder(strings.NewReader(string(raw)))
-	decoder.UseNumber()
-	if err := decoder.Decode(&value); err == nil {
-		switch value := value.(type) {
-		case nil:
-			return ""
-		case string:
-			return value
-		case json.Number:
-			return value.String()
-		case bool:
-			return strconv.FormatBool(value)
-		}
-	}
-	return ""
+	return parsed.Query().Get("variant")
 }
 
-func summarizePrice(variant rawVariant, productName string) (PriceSummary, error) {
-	variantID, err := requiredText(variant.ID, "id")
-	if err != nil {
-		return PriceSummary{}, fmt.Errorf("SAIL product %q: %w", productName, err)
-	}
-	variantTitle, err := requiredText(variant.Title, "variant title")
-	if err != nil {
-		return PriceSummary{}, fmt.Errorf("SAIL product %q: %w", productName, err)
-	}
-	price, err := readPrice(variant.Price, productName, variantTitle)
-	if err != nil {
-		return PriceSummary{}, err
-	}
-	if price != nil && price.Sign() < 0 {
-		return PriceSummary{}, fmt.Errorf("negative SAIL price for product: %s", productName)
-	}
-	compareAtPrice, err := readPrice(variant.CompareAtPrice, productName, variantTitle)
-	if err != nil {
-		return PriceSummary{}, err
-	}
-	result := PriceSummary{
-		VariantID:    variantID,
-		VariantTitle: variantTitle,
-	}
-	if price == nil || price.Sign() == 0 {
-		return result, nil
-	}
-	result.ProductPrice = price
-	if compareAtPrice != nil && compareAtPrice.Cmp(price) > 0 {
-		result.OriginalPrice = compareAtPrice
-		result.SalePrice = new(big.Rat).Set(price)
-		result.Savings = new(big.Rat).Sub(compareAtPrice, price)
-	}
-	return result, nil
-}
-
-func readPrice(raw json.RawMessage, productName, variantName string) (*big.Rat, error) {
-	if len(raw) == 0 {
-		return nil, nil
-	}
-	var decoded any
-	decoder := json.NewDecoder(strings.NewReader(string(raw)))
-	decoder.UseNumber()
-	if err := decoder.Decode(&decoded); err != nil {
-		return nil, fmt.Errorf("invalid SAIL price for product %s, variant %s: %w", productName, variantName, err)
-	}
-	var value string
-	switch decoded := decoded.(type) {
-	case nil:
-		return nil, nil
-	case string:
-		value = strings.TrimSpace(decoded)
-	case json.Number:
-		value = decoded.String()
-	default:
-		return nil, fmt.Errorf("invalid SAIL price for product %s, variant %s", productName, variantName)
-	}
+func displayPrice(text, productName string) (*big.Rat, error) {
+	value := displayPricePattern.FindString(strings.ReplaceAll(text, ",", ""))
 	if value == "" {
-		return nil, nil
+		return nil, fmt.Errorf("invalid displayed SAIL price for product %q: %q", productName, text)
 	}
 	price, ok := new(big.Rat).SetString(value)
 	if !ok {
-		return nil, fmt.Errorf("invalid SAIL price for product %s, variant %s", productName, variantName)
+		return nil, fmt.Errorf("invalid displayed SAIL price for product %q: %q", productName, text)
 	}
 	return price, nil
 }
 
-func (s *Scraper) scrapeAvailability(ctx context.Context, requestURL string) (AvailabilitySpecs, error) {
-	body, err := s.fetch(ctx, requestURL)
-	if err != nil {
-		return AvailabilitySpecs{}, fmt.Errorf("fetch SAIL product availability from %s: %w", requestURL, err)
+func absoluteProductURL(baseSiteURL, href string) (string, error) {
+	if strings.TrimSpace(href) == "" {
+		return "", fmt.Errorf("SAIL product card has no href")
 	}
-	availability, err := parseAvailability(body)
+	base, err := url.Parse(baseSiteURL)
+	if err != nil {
+		return "", fmt.Errorf("parse SAIL site URL: %w", err)
+	}
+	reference, err := url.Parse(strings.TrimSpace(href))
+	if err != nil {
+		return "", fmt.Errorf("parse SAIL product URL %q: %w", href, err)
+	}
+	resolved := base.ResolveReference(reference)
+	if resolved.Host != base.Host || (resolved.Scheme != "https" && resolved.Scheme != "http") {
+		return "", fmt.Errorf("unexpected SAIL product URL %q", resolved.String())
+	}
+	return resolved.String(), nil
+}
+
+func (s *Scraper) scrapeProduct(ctx context.Context, session rendered.PageSession, card productCard) ([]Product, error) {
+	productURL := card.URL
+	if card.VariantID != "" {
+		parsed, err := url.Parse(productURL)
+		if err != nil {
+			return nil, fmt.Errorf("parse SAIL product URL %s: %w", productURL, err)
+		}
+		query := parsed.Query()
+		query.Set("variant", card.VariantID)
+		parsed.RawQuery = query.Encode()
+		productURL = parsed.String()
+	}
+	availability, err := s.scrapeAvailability(ctx, session, productURL)
+	if err != nil {
+		return nil, err
+	}
+	prices := PriceSummary{
+		VariantID:     card.VariantID,
+		VariantTitle:  card.VariantTitle,
+		ProductPrice:  card.ProductPrice,
+		OriginalPrice: card.OriginalPrice,
+		SalePrice:     card.SalePrice,
+	}
+	if prices.OriginalPrice != nil && prices.SalePrice != nil {
+		prices.Savings = new(big.Rat).Sub(prices.OriginalPrice, prices.SalePrice)
+	}
+	return []Product{{
+		Name:         card.Name,
+		Prices:       prices,
+		URL:          productURL,
+		Availability: availability,
+	}}, nil
+}
+
+func (s *Scraper) scrapeAvailability(ctx context.Context, session rendered.PageSession, requestURL string) (AvailabilitySpecs, error) {
+	if err := ctx.Err(); err != nil {
+		return AvailabilitySpecs{}, err
+	}
+	if err := s.waitForRequestInterval(ctx); err != nil {
+		return AvailabilitySpecs{}, err
+	}
+	if err := session.NavigateAndWait(requestURL, deliverySelector); err != nil {
+		return AvailabilitySpecs{}, fmt.Errorf("load SAIL product availability from %s: %w", requestURL, err)
+	}
+	if err := session.WaitForAttachedSelector(storeSelector); err != nil {
+		return AvailabilitySpecs{}, fmt.Errorf("wait for SAIL store availability at %s: %w", requestURL, err)
+	}
+	body, err := session.PageContent()
+	if err != nil {
+		return AvailabilitySpecs{}, fmt.Errorf("read SAIL product page %s: %w", requestURL, err)
+	}
+	availability, err := parseAvailability([]byte(body))
 	if err != nil {
 		return AvailabilitySpecs{}, fmt.Errorf("%s: %w", requestURL, err)
 	}
@@ -329,30 +376,6 @@ func parseAvailability(body []byte) (AvailabilitySpecs, error) {
 		result.StoreSpecificAvailability[storeName] = strings.TrimSpace(textContent(statuses[1]))
 	}
 	return result, nil
-}
-
-func (s *Scraper) fetch(ctx context.Context, requestURL string) ([]byte, error) {
-	if err := s.waitForRequestInterval(ctx); err != nil {
-		return nil, err
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL, nil)
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-	request.Header.Set("User-Agent", userAgent)
-	response, err := s.client.Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("send request: %w", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return nil, fmt.Errorf("HTTP %d", response.StatusCode)
-	}
-	body, err := io.ReadAll(response.Body)
-	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
-	}
-	return body, nil
 }
 
 func (s *Scraper) waitForRequestInterval(ctx context.Context) error {
@@ -435,6 +458,9 @@ func descendantsWithClass(root *html.Node, class string) []*html.Node {
 }
 
 func textContent(root *html.Node) string {
+	if root == nil {
+		return ""
+	}
 	var text strings.Builder
 	var collect func(*html.Node)
 	collect = func(node *html.Node) {
